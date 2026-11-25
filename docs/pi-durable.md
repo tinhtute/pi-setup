@@ -7,7 +7,10 @@ works, and what it does not do. Notes only — nothing here is installed by
 Re-checked against `@earendil-works/pi-durable@1.5.2` on 2026-11-19, the same
 minor as the `@earendil-works/pi-coding-agent@1.5.2` this repo now runs.
 Official sources only: the published package, its CHANGELOG, and the Earendil
-repository.
+repository. The exception is
+[Durable side effects](#durable-side-effects-what-survives-a-crash-mid-tool-call),
+which compares Pi with two other implementations and therefore cites their
+documentation, named inline.
 
 ## What it is
 
@@ -104,6 +107,82 @@ different from "write a JSON file at the end of the turn":
   for sleeps at all; it tells the host what `harness.wake()` says and the host
   keeps the alarm. (The Node environment, file watcher and image worker still
   keep their own timers.)
+
+## Durable side effects: what survives a crash mid-tool-call
+
+The question a durable agent lives or dies on is narrower than "is the session
+stored": a tool call was dispatched, the process died before its result landed,
+and the next process has to decide. Every implementation below has an answer,
+and none of them promises exactly-once **effects**. The durable layer records
+that a call was dispatched — exactly-once **intent** — and the side effect is
+made safe by an idempotency key the tool owns.
+
+| | Interrupted tool call | What is actually guaranteed |
+| --- | --- | --- |
+| Pi Durable | Reruns **only** if the tool declares `replay: "safe"`; otherwise the model is told the call was interrupted, with the output stored so far | Exactly-once submission via `requestId`; effects belong to the tool |
+| deepseek-harness `session-checkpoint-policy` | Never auto-retries. Recovery stores `TOOL_OUTCOME_UNKNOWN`, and the model must verify state or ask a human | "Durable execution intent, not exactly-once effects" |
+| Cloudflare Agents / Think | A restart mid-reply recovers the *turn* instead of reading a half-written message; a pending approval survives because the waiting call is part of the stored message | Turn and message level only; the docs claim no tool-level idempotency |
+
+### Checkpoint ordering
+
+deepseek-harness is the clearest worked example, because it names one barrier
+per event that must not be lost. All three come *before* the thing they protect:
+
+1. **Before the model request** — the buffered request is flushed before the
+   adapter stream is constructed, so a crash cannot replay an unpersisted
+   request.
+2. **Before the top-level tool body** — the recorded call is durable before any
+   external effect can happen; a nested dispatch reuses the outer call's
+   checkpoint rather than creating its own.
+3. **At `agent/pre-step`** — the preceding step's response and its ordered tool
+   results are flushed before the next request is derived.
+
+Two details are worth copying whatever the harness:
+
+- A checkpoint rejection is **fail-closed**: the model adapter or tool body does
+  not run when the durable write fails.
+- A cancellation that lands while a checkpoint flush is pending returns a
+  canonical `ABORTED_BEFORE_DISPATCH` result instead of entering the tool body.
+
+### Rules for a Pi Durable integration
+
+1. **Barrier before the side effect, not after.** Write the call, run the tool,
+   write the result. The batching window is the loss window: with
+   `settings.progress.persistWithinMs` at its 1,000 ms default, a side-effecting
+   tool started inside an unflushed window can be lost entirely.
+2. **The idempotency key is the durable call id**, never a timestamp or a random
+   value. deepseek-harness states the rule plainly: forward the call id to any
+   provider that accepts an idempotency key. Without a stable key, no amount of
+   durability reaches the effect layer.
+3. **Unknown is not a retry.** After a resume the first action is a verification
+   read — does the branch exist, did the row land, was the mail accepted — and
+   only then a decision. Pi hands that decision to the model, which is the right
+   level, but the model needs to be told to verify; left alone it retries.
+4. **`replay: "safe"` is for pure reads only.** Never for a deploy, a payment, an
+   email, a merge or a `git push`. A wrong declaration silently converts the
+   safety net into the hazard.
+5. **An approval gate belongs in the durable record**, not in UI state. Cloudflare
+   gets this right: the waiting call lives in the stored message, so a restart
+   cannot skip the human. On Pi the gate is a `beforeTool` hook plus `api.memo`,
+   and `api.memo` is also what keeps a hook that runs again after a crash from
+   deciding twice.
+
+### Where the sources disagree
+
+- **Pi reruns a `replay: "safe"` tool automatically; deepseek-harness does not
+  retry even then.** The difference is real. An automatic rerun saves a
+  round-trip for a cheap pure read, but "safe" is the tool author's claim, and a
+  wrong claim turns the rerun into damage. Lean on Pi's behaviour when you own
+  the tool, and on the no-retry rule when the tool arrives from someone else's
+  MCP server.
+- **Cloudflare's "durable" is not Pi Durable's "durable".** Cloudflare keeps the
+  transcript and the turn alive across hibernate; it says nothing about tool
+  effects. Reading its session docs as a tool-level guarantee is a
+  misunderstanding.
+
+Re-checked 2026-11-25 against the sources named below. The deepseek-harness
+README was the only source two of three search providers agreed on; the
+remaining hits were single-provider blog posts and were not used.
 
 ## Storage
 
@@ -205,3 +284,9 @@ session does not drain on eviction.
   <https://github.com/earendil-works/pi/blob/v1.5.2/packages/durable/README.md>
 - Cloudflare Agents docs, Pi harness (limitations) —
   <https://developers.cloudflare.com/agents/harnesses/pi/>
+- deepseek-harness `session-checkpoint-policy` README (checkpoint barriers,
+  `TOOL_OUTCOME_UNKNOWN`, the intent-versus-effects rule) —
+  <https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-checkpoint-policy/README.md>
+- Cloudflare Agents docs, Sessions (a session is the transcript, stored in the
+  Durable Object's SQLite, turn recovery on restart) —
+  <https://developers.cloudflare.com/agents/concepts/sessions>
