@@ -25,6 +25,7 @@ bash setup/install.sh --dry-run
 | `extensions/*.ts` | `~/.pi/agent/extensions/` | Gradient banner, statusline footer, `$skill` autocomplete |
 | `extensions/account-pool/` | `~/.pi/agent/extensions/account-pool/` | Multi-file extension: Antigravity account pool with per-model cooldown (`/pool`) |
 | `extensions/rewind/` | `~/.pi/agent/extensions/rewind/` | Multi-file extension: trim old tool results from the model context (`/rewind`) |
+| `extensions/research-deep/` | `~/.pi/agent/extensions/research-deep/` | Multi-file extension: one question to every search provider at once, ranked by agreement (`research_deep` tool) |
 | `scripts/get-secret.sh` | `~/.pi/agent/scripts/` | Reads one key: exported variable first, then `~/.env`; mode `700` |
 | `config/settings.json` | `~/.pi/agent/settings.json` | Installed only if absent — otherwise diffed |
 | `config/models.json` | `~/.pi/agent/models.json` | Provider/model overrides; no literal keys — credentials come from `auth.json` or `!get-secret.sh` |
@@ -291,6 +292,46 @@ Config file: `~/.pi/agent/web-search.json`.
 
 > Some networks get flagged by hosted scrapers, which then refuse keyless
 > requests with HTTP 403. If that happens, a key is mandatory.
+
+## Research across providers
+
+`extensions/research-deep/` answers the one question `searchRouting` cannot: *do the
+providers agree?* Routing sends each query to a single provider, so a research step
+sees one index. The `research_deep` tool sends the same queries to every provider at
+once, collapses duplicate urls, and ranks what is left by how many providers returned
+it.
+
+```text
+research-deep: 3 providers x 2 queries, 6/6 ok, 3.1s
+14 unique url(s) from 29695 chars of provider payload
+
+[3/3 exa+tinyfish+firecrawl] https://code.claude.com/docs/en/code-mode — Run tool calls from code
+[2/3 tinyfish+firecrawl] https://www.infoq.com/news/2026/11/claude-code-mode
+[1/3 tinyfish] https://platform.claude.com/docs/agents-and-tools/tool-use/programmatic-tool-calling
+
+context saved: 97.5%
+```
+
+Agreement is the signal only a fan-out produces: 3/3 is usually canonical, 1/3 is the
+long tail — and the long tail is often the page that actually answers the question. The
+second half of the win is context. Providers answer in prose, the model receives urls,
+so most of what was paid for is never re-sent, and the `context saved` line is only
+printed when the fan-out really did pay for itself.
+
+It reaches search through `ctx.executeTool("web_search", …)`, so it needs no key of its
+own: every credential, allowlist and fallback rule comes from `web-search.json`. One
+call per provider/query pair runs together, and a dead provider costs only its own
+results — it appears as `failed:` in the report instead of failing the tool.
+
+Defaults are 3 providers (Exa, TinyFish, Firecrawl), 3 results each, 8 urls reported;
+the tool takes 1–4 queries, so a call costs one search per provider per query. Use it
+when a claim needs corroboration, when the topic is contested, or when one index looks
+thin. A single lookup stays on plain `web_search` — three paid calls to answer a
+question one already answered is waste.
+
+`node tests/test-research-deep.mjs` covers the whole contract offline: url
+canonicalisation, the three provider payload shapes, agreement ranking, a failing or
+throwing provider, parallel fan-out, and the empty-query rejection.
 
 ## Extensions
 
@@ -619,6 +660,7 @@ pi-setup/
 │   ├── custom-footer.ts
 │   ├── dollar-skill.ts
 │   ├── pi-pretty/             # vendored renderer fork
+│   ├── research-deep/         # research_deep tool
 │   ├── rewind/                # /rewind
 │   └── tui-palette/           # theme tokens, shared; registers nothing
 ├── scripts/
@@ -636,6 +678,7 @@ pi-setup/
     ├── test-package-selection.mjs
     ├── test-palette-theme.mjs
     ├── test-peer-deps.mjs
+    ├── test-research-deep.mjs
     ├── test-rewind.mjs
     ├── test-web-search-config.mjs
     └── test-worker-agent.mjs
