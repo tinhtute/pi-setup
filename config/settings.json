@@ -10,7 +10,6 @@
   "quietStartup": true,
   "showHardwareCursor": true,
   "packages": [
-    "npm:pi-antigravity",
     "npm:pi-web-access",
     "npm:@juicesharp/rpiv-ask-user-question",
     "npm:@tintinweb/pi-tasks",

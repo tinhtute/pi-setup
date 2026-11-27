@@ -13,10 +13,11 @@ const sources = settings.packages.map((entry) => typeof entry === "string" ? ent
 const packageIds = sources.map((source) => source.startsWith("npm:")
 	? source.replace(/@[^@/]+$/, "") : source);
 assert.equal(new Set(packageIds).size, packageIds.length, "package identities must not be duplicated");
-// The minimal set: one provider, one web layer, one tool each for todo/ask,
-// one delegation layer, one goal layer. Anything else has to earn its tool schema.
+// The minimal set: one web layer, one tool each for todo/ask, one delegation layer,
+// one goal layer. Anything else has to earn its tool schema. No model provider ships
+// here any more: `pi-antigravity` was removed on 2026-11-25 (the default is the
+// mistral subscription plugin below), so credentials stay a per-machine concern.
 const expected = [
-	"npm:pi-antigravity",
 	"npm:pi-web-access",
 	"npm:@juicesharp/rpiv-ask-user-question",
 	"npm:@tintinweb/pi-tasks",
@@ -77,6 +78,11 @@ for (const dropped of [
 	"npm:pi-simplify",
 	"npm:pi-diff-review@0.1.27",
 	"npm:pi-condense",
+	// pi-antigravity and the vendored account-pool extension that steered it were
+	// removed together on 2026-11-25. The pool existed to hold per-model cooldowns
+	// across requests for a provider whose own rotation only worked inside one; with
+	// the provider gone the extension had nothing to steer, and mistral is the default.
+	"npm:pi-antigravity",
 	// pi-lsp-extension and context-mode were both dropped on 2026-10-23; pi-lens then
 	// owned code intelligence and pi-memory owned memory, so neither had a job left.
 	// Both successors are gone too (see below), which is the point of keeping this list.

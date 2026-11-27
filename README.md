@@ -23,7 +23,6 @@ bash setup/install.sh --dry-run
 | From | To | Notes |
 | :--- | :--- | :--- |
 | `extensions/*.ts` | `~/.pi/agent/extensions/` | Gradient banner, statusline footer, `$skill` autocomplete |
-| `extensions/account-pool/` | `~/.pi/agent/extensions/account-pool/` | Multi-file extension: Antigravity account pool with per-model cooldown (`/pool`) |
 | `extensions/rewind/` | `~/.pi/agent/extensions/rewind/` | Multi-file extension: trim old tool results from the model context (`/rewind`) |
 | `extensions/research-deep/` | `~/.pi/agent/extensions/research-deep/` | Multi-file extension: one question to every search provider at once, ranked by agreement (`research_deep` tool) |
 | `scripts/get-secret.sh` | `~/.pi/agent/scripts/` | Reads one key: exported variable first, then `~/.env`; mode `700` |
@@ -165,41 +164,6 @@ FIRECRAWL_API_KEY=fc-xxxxxxxx
 EXA_API_KEY=xxxxxxxx
 TINYFISH_API_KEY=sk-tinyfish-xxxxxxxx
 ```
-
-## Antigravity account pool
-
-`extensions/account-pool/` adds the part `pi-antigravity` leaves out. The provider
-already rotates accounts, but only *inside* one request: after a hard quota wall it
-walks to the next login, then the next request starts on the exhausted account again.
-
-This extension keeps the memory:
-
-- **Per-model cooldown.** A wall on `gemini-3.8-flash` blocks that model for that
-  account until the provider's own reset hint (`Please wait 4h 12m`) passes; other
-  models on the same account stay usable.
-- **Sticky selection.** Implicit prompt caching is scoped to `(account, projectId)`,
-  so the account only moves when it is actually walled. Round-robin would throw the
-  cached prefix away on every request.
-- **Visibility.** `/pool` prints who is blocked, until when, and who is active.
-
-```text
-/pool            status table
-/pool next       switch to the best healthy account now
-/pool heal       drop expired blocks
-/pool reset      clear every block
-```
-
-How it steers: it rewrites the `antigravity` entry in `~/.pi/agent/auth.json` and mirrors
-`activeAccountId` into `~/.pi/agent/antigravity-accounts.json`. Pi re-reads
-`auth.json` whenever its revision changes, so the switch lands on the next request with
-no restart. Cooldown bookkeeping lives in `~/.pi/agent/account-pool-state.json`
-(mode `600`, no tokens).
-
-Classification is deliberately narrow: only the provider's hard-wall text counts
-(`Quota reached.`). Transient throttling (`Rate limited by Antigravity`) and dead models
-(`This model is unavailable right now`) do not burn an account. The extension hooks
-`agent_end` rather than `after_provider_response`, because a custom API registered
-through `registerApiProvider` never calls `options.onResponse` — that hook is blind here.
 
 ## Rewind: keep the decisions, drop the bulk
 
@@ -437,13 +401,12 @@ After installing, run `/reload` in Pi to check both components visually.
 
 ## Packages
 
-`config/settings.json` lists the packages this setup keeps. Eight were measured
+`config/settings.json` lists the packages this setup keeps. Seven were measured
 against 158 sessions of real tool usage; `@heyhuynhgiabuu/pi-pretty` was added by
 choice on 2026-10-22:
 
 | Package | Why it stays |
 | :--- | :--- |
-| `pi-antigravity` | the provider: Antigravity models plus `google_search` / `generate_image` |
 | `pi-web-access` | `web_search`, `fetch_content`, `source_check` |
 | `@tintinweb/pi-tasks` | `Task*` tools, task widget, `/tasks`; replaced `@juicesharp/rpiv-todo` on 2026-11-18 — `todo` measured 738 calls |
 | `@juicesharp/rpiv-ask-user-question` | `ask_user_question` (36 calls) |
@@ -461,11 +424,19 @@ under the agent dir instead of a `.pi/tasks/` in every repository.
 
 Dropped, and why they should not come back without a measurement:
 
+- **`pi-antigravity` + `extensions/account-pool/`** — removed together on 2026-11-25.
+  The provider was the Antigravity models plus `google_search` / `generate_image`; the
+  pool extension existed only to hold per-model cooldowns across requests, because the
+  provider's own rotation worked inside a single request. Once the default moved to the
+  mistral subscription plugin, the provider was gone and the extension had nothing left
+  to steer: 622 lines plus a 331-line test for an `auth.json` entry nobody rewrote. What
+  the removal costs is `google_search` and `generate_image`; `web_search`,
+  `fetch_content`, and `source_check` from `pi-web-access` cover the search side.
 - **`pi-browser-use` + `pi-mcp-adapter`** — 34 of 71 tools in every request for 23
   lifetime calls; the adapter existed to bridge that plugin's `plugin.json`.
 - **`@latentminds/pi-quotas`, `pi-context-view`, `pi-session-recap`, `pi-simplify`,
   `pi-cache-optimizer`, `pi-diff-review`** — commands and UI only, zero measured use;
-  quota and context state already show in the footer and `/antigravity.usage`.
+  quota and context state already show in the footer.
 - **`pi-lsp-extension` + `context-mode`** — dropped on 2026-10-23, briefly replaced by `pi-lens`.
   `pi-lens` carried the LSP diagnostics `pi-lsp-extension` had plus symbol search and ast-grep,
   without a second client pool; `context-mode`'s output sandboxing overlapped `/rewind`
@@ -696,8 +667,8 @@ pi-setup/
 
 Skills live in a separate tree (`~/.agents/skills`, symlinked into
 `~/.pi/agent/skills`) and are mostly third-party installs. Neither is versioned
-here. Sessions, caches, the browser profile, `auth.json`, `antigravity-accounts.json`,
-and `models-store.json` are machine-local state and are gitignored. Orca manages
+here. Sessions, caches, the browser profile, `auth.json`, and `models-store.json`
+are machine-local state and are gitignored. Orca manages
 its generated `orca-*` extensions separately; they are not copied into this repo.
 
 ## Skill warnings
