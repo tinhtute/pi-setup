@@ -120,6 +120,44 @@ export function commandOf(input: unknown): string | undefined {
 	return typeof command === "string" ? command : undefined;
 }
 
+/** Launch-time parameter that lets the caller who starts Pi skip the dialog. */
+export const ALLOW_FLAG = "confirm-guard-allow";
+export const ALLOW_ENV = "PI_CONFIRM_GUARD_ALLOW";
+
+/** Patterns that pass without a dialog for this Pi process: every one, or a named few. */
+export type GuardAllow = { all: true } | { all: false; patterns: string[] };
+
+/**
+ * Parse an allow value: "all", or a comma-separated list of configured patterns.
+ * Empty or missing means no bypass, so a Pi started without the parameter is unchanged.
+ */
+export function parseAllow(value: unknown): GuardAllow | undefined {
+	if (typeof value !== "string") return undefined;
+	const items = value.split(",").map((item) => item.trim()).filter((item) => item !== "");
+	if (items.length === 0) return undefined;
+	if (items.some((item) => item.toLowerCase() === "all")) return { all: true };
+	return { all: false, patterns: items };
+}
+
+/**
+ * Resolve the bypass from the launch flag and the environment. The flag wins when it
+ * is set at all; the variable is for launchers that cannot add arguments. Neither can
+ * be set by the model from inside a running session.
+ */
+export function resolveAllow(flag: unknown, env: string | undefined): { allow?: GuardAllow; source?: string } {
+	const fromFlag = parseAllow(flag);
+	if (fromFlag) return { allow: fromFlag, source: `--${ALLOW_FLAG}` };
+	const fromEnv = parseAllow(env);
+	if (fromEnv) return { allow: fromEnv, source: ALLOW_ENV };
+	return {};
+}
+
+function isAllowed(matched: string, allow: GuardAllow | undefined): boolean {
+	if (!allow) return false;
+	if (allow.all) return true;
+	return allow.patterns.some((p) => normalize(p) === normalize(matched));
+}
+
 export interface GuardDecision {
 	block: boolean;
 	reason?: string;
@@ -134,10 +172,13 @@ export async function decide(
 	command: string | undefined,
 	patterns: readonly string[],
 	confirm: (matched: string) => Promise<boolean>,
+	allow?: GuardAllow,
 ): Promise<GuardDecision> {
 	if (!command) return { block: false };
 	const matched = matchPattern(command, patterns);
 	if (!matched) return { block: false };
+	// The launcher turned the dialog off for this pattern; it runs its own gate.
+	if (isAllowed(matched, allow)) return { block: false };
 
 	const shown = displayCommand(command);
 	let accepted: boolean;
@@ -177,6 +218,7 @@ export async function handleToolCall(
 		};
 	},
 	patterns: readonly string[],
+	allow?: GuardAllow,
 ): Promise<GuardDecision | undefined> {
 	if (event.toolName !== "bash") return;
 	// Only the TUI has a human at the keyboard. RPC also reports hasUI, but its
@@ -192,6 +234,7 @@ export async function handleToolCall(
 			cwd: ctx.cwd,
 			note: "This command matches a confirm-guard pattern.",
 		}),
+		allow,
 	);
 	return decision.block ? decision : undefined;
 }
@@ -199,7 +242,14 @@ export async function handleToolCall(
 export default function confirmGuard(pi: ExtensionAPI): void {
 	let config = loadGuardConfig();
 
-	pi.on("tool_call", async (event, ctx) => handleToolCall(event, ctx, config.patterns));
+	pi.registerFlag(ALLOW_FLAG, {
+		type: "string",
+		description: 'Skip the confirm dialog for this Pi process: "all" or comma-separated patterns',
+	});
+	// CLI flag values are applied after the factory returns, so read them at call time.
+	const currentAllow = () => resolveAllow(pi.getFlag(ALLOW_FLAG), process.env[ALLOW_ENV]);
+
+	pi.on("tool_call", async (event, ctx) => handleToolCall(event, ctx, config.patterns, currentAllow().allow));
 
 	// Reload the pattern list without restarting Pi, and show what is active.
 	pi.registerCommand("confirm-guard", {
@@ -213,6 +263,14 @@ export default function confirmGuard(pi: ExtensionAPI): void {
 			}
 			const lines = [`patterns (${config.source}):`, ...config.patterns.map((p) => `  • ${p}`)];
 			if (config.problem) lines.push(`config problem: ${config.problem}`);
+			const { allow, source } = currentAllow();
+			lines.push(
+				!allow
+					? "bypass: off"
+					: allow.all
+						? `bypass: all patterns (${source})`
+						: `bypass: ${allow.patterns.join(", ")} (${source})`,
+			);
 			lines.push(`file: ${configPath()}`);
 			ctx.ui.notify(lines.join("\n"), config.problem ? "warning" : "info");
 		},

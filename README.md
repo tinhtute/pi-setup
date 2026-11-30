@@ -801,6 +801,24 @@ defaults to `["git push"]` when absent:
 `/confirm-guard reload` re-reads it without restarting Pi. The path honours
 `PI_CODING_AGENT_DIR`, the same variable `setup/install.sh` uses.
 
+**Turning the dialog off at launch.** An orchestrator that runs Pi unattended in a
+TUI pane, and already gates these commands itself, can turn the dialog off for that
+one Pi process with `--confirm-guard-allow` — `all`, or a comma-separated list of
+configured patterns that pass without asking (others still prompt):
+
+```sh
+pi --confirm-guard-allow "git push"
+```
+
+Launchers that cannot add arguments can set `PI_CONFIRM_GUARD_ALLOW` with the same
+value; the flag wins when both are set. Without either, nothing changes. There is
+no tool, file or slash command that turns it on mid-session, and `/confirm-guard
+status` shows whether the bypass is active and for which patterns. Two caveats: Pi
+rejects the flag as an unknown option when this extension is not loaded, so pass it
+only where the extension is installed (the variable is harmless everywhere); and
+the variable is inherited by every child process, including a `pi` the agent starts
+from `bash`, while the flag is not.
+
 Three deliberate limits:
 
 - **Literal, case-sensitive substring matching.** No regex, no shell. `git p.sh`
