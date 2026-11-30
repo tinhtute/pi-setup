@@ -520,7 +520,18 @@ try {
 	// ── Registration is the half a handler-only test cannot see. ──
 	const events = new Map();
 	const commands = new Map();
+	// Mirrors the Pi 1.7.0 loader: CLI flag values land in flagValues only after the
+	// factory returns (agent-session-services.js applies parsed.unknownFlags), and
+	// getFlag answers only for flags this extension registered (loader.js:306-310).
+	const flagDefs = new Map();
+	const flagValues = new Map();
 	const fakePi = {
+		registerFlag(name, spec) {
+			flagDefs.set(name, spec);
+		},
+		getFlag(name) {
+			return flagDefs.has(name) ? flagValues.get(name) : undefined;
+		},
 		on(event, handler) {
 			events.set(event, handler);
 			return () => events.delete(event);
@@ -546,6 +557,61 @@ try {
 	assert.match(status, /patterns \(/, "status lists the active patterns");
 	assert.match(status, /confirm-guard\.json/, "status names the config file");
 	assert.match(status, /git push/, "status shows the active pattern");
+
+	// ── Launch-time bypass (--confirm-guard-allow / PI_CONFIRM_GUARD_ALLOW). ──
+	const { ALLOW_FLAG, ALLOW_ENV, parseAllow, resolveAllow } = guard;
+	assert.equal(ALLOW_FLAG, "confirm-guard-allow");
+	assert.equal(flagDefs.get(ALLOW_FLAG)?.type, "string", "the extension registers a string launch flag");
+	assert.equal(parseAllow(undefined), undefined);
+	assert.equal(parseAllow(" , "), undefined, "an empty value is no bypass");
+	assert.deepEqual(parseAllow("git push, rm -rf"), { all: false, patterns: ["git push", "rm -rf"] });
+	assert.deepEqual(parseAllow("ALL"), { all: true });
+
+	const previousAllowEnv = process.env[ALLOW_ENV];
+	delete process.env[ALLOW_ENV];
+	const statusOf = async () => {
+		let note;
+		await commands.get("confirm-guard").handler("status", { ui: { notify: (text) => { note = text; } } });
+		return note;
+	};
+	const runRegistered = async (command) => {
+		const ui = fakeUi(false);
+		const result = await events.get("tool_call")({ toolName: "bash", input: { command } }, ui);
+		return { block: result?.block === true, asked: ui.calls };
+	};
+	try {
+		// No parameter: unchanged — the dialog opens and a decline blocks.
+		assert.deepEqual(await runRegistered("git push"), { block: true, asked: 1 }, "no parameter: dialog and block on decline, unchanged");
+		assert.match(await statusOf(), /bypass: off/, "status reports the bypass is off");
+
+		// The flag is set by Pi after the factory ran; the handler reads it at call time.
+		flagValues.set(ALLOW_FLAG, "all");
+		assert.deepEqual(await runRegistered("git push"), { block: false, asked: 0 }, "bypass all: no dialog, no block");
+		assert.match(await statusOf(), /bypass: all patterns \(--confirm-guard-allow\)/, "status shows the bypass is active and its source");
+
+		// Named subset: the allowed pattern passes, another configured pattern still prompts.
+		flagValues.set(ALLOW_FLAG, "git push");
+		const subset = ["git push", "rm -rf"];
+		assert.deepEqual(await decide("git push origin main", subset, never, parseAllow("git push")), { block: false }, "bypassed pattern skips the dialog in decide");
+		let subsetAsked = 0;
+		const subsetDecision = await decide("rm -rf build", subset, async () => { subsetAsked++; return false; }, parseAllow("git push"));
+		assert.equal(subsetAsked, 1, "a pattern outside the bypass list still prompts");
+		assert.equal(subsetDecision.block, true, "a pattern outside the bypass list still blocks on decline");
+		assert.match(await statusOf(), /bypass: git push \(--confirm-guard-allow\)/, "status lists the bypassed patterns");
+
+		// Environment variable, and the flag winning over it.
+		flagValues.delete(ALLOW_FLAG);
+		process.env[ALLOW_ENV] = "all";
+		assert.deepEqual(await runRegistered("git push"), { block: false, asked: 0 }, "the environment variable alone enables the bypass");
+		assert.match(await statusOf(), /bypass: all patterns \(PI_CONFIRM_GUARD_ALLOW\)/);
+		flagValues.set(ALLOW_FLAG, "rm -rf");
+		assert.deepEqual(await runRegistered("git push"), { block: true, asked: 1 }, "the flag wins over the variable");
+		assert.deepEqual(resolveAllow("rm -rf", "all"), { allow: { all: false, patterns: ["rm -rf"] }, source: "--confirm-guard-allow" });
+	} finally {
+		flagValues.delete(ALLOW_FLAG);
+		if (previousAllowEnv === undefined) delete process.env[ALLOW_ENV];
+		else process.env[ALLOW_ENV] = previousAllowEnv;
+	}
 
 	// ── The default must stay useful: git push is the whole point. ──
 	assert.deepEqual([...DEFAULT_PATTERNS], ["git push"]);
