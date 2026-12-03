@@ -65,12 +65,12 @@ with `cmp`, and Pi writes the live file without a trailing newline), and
 been removed from the repository (`pi-devin-local`, `agent-stuff`, `pi-advisor-flow`, `pi-smart-fetch`,
 `pi-permission-system`, `pi-extension`, `pi-xai-oauth`), along with uninstalled extension
 scripts/configs (`decision-compact.ts`, Devin client patch, `advisor.json`). Newly
-installed packages on the machine (`@narumitw/pi-goal`, `pi-subagents@0.81.0`) are synced
-into the template; the 2026-12-03 pass carried the version bumps the package registry
-recorded since (`@narumitw/pi-goal` 0.55.11, `@tintinweb/pi-tasks` 0.9.1) plus
-`hideThinkingBlock: true`, which is how the machine now runs. `pi-pigment` was added to
-the template on 2026-10-21 and reverted on 2026-10-22: it was never installed on the
-machine, so the template only carried drift.
+installed packages on the machine (`@narumitw/pi-goal`, `pi-subagents`) are synced
+into the template; the 2026-12-03 pass carried what the machine moved to since
+(`@narumitw/pi-goal` 0.55.12, `@tintinweb/pi-tasks` 0.9.1, `pi-subagents` re-pinned
+from 0.81.0 to 0.90.0) plus `hideThinkingBlock: true`, which is how the machine now
+runs. `pi-pigment` was added to the template on 2026-10-21 and reverted on 2026-10-22:
+it was never installed on the machine, so the template only carried drift.
 `pi-lens` was dropped on 2026-10-22 as too heavy, re-adopted on 2026-10-23 once
 `pi-lsp-extension` and `context-mode` were removed, and dropped again on 2026-10-26:
 its five always-on tools plus the on-demand activation path cost more than plain
@@ -415,13 +415,13 @@ choice on 2026-10-22:
 | `pi-web-access` | `web_search`, `fetch_content`, `source_check` |
 | `@tintinweb/pi-tasks` | `Task*` tools, task widget, `/tasks`; replaced `@juicesharp/rpiv-todo` on 2026-11-18 — `todo` measured 738 calls |
 | `@juicesharp/rpiv-ask-user-question` | `ask_user_question` (36 calls) |
-| `pi-subagents@0.81.0` | `subagent`, `bg_wait`, FleetView |
+| `pi-subagents@0.90.0` | `subagent`, `bg_wait`, FleetView |
 | `@narumitw/pi-goal` | `goal_*` tools and `/goal` |
 | `@heyhuynhgiabuu/pi-pretty` | message and tool rendering (see below); re-registers `read`/`bash`/`find`/`grep`, owns no header or footer |
 
 `pi-tasks` runs standalone here: `TaskExecute` and auto-cascade speak
 `@tintinweb/pi-subagents`' RPC (`subagents:rpc:ping` / `:spawn` / `:consume`), while
-the `pi-subagents@0.81.0` above answers on `subagents:rpc:v1:*`. Until
+the `pi-subagents@0.90.0` above answers on `subagents:rpc:v1:*`. Until
 [tintinweb/pi-tasks#50](https://github.com/tintinweb/pi-tasks/issues/50) lands an
 adapter, those two tools report that no subagent backend is present. Task storage
 is set to `session-global` in `~/.pi/agent/tasks-config.json`, so task files live
@@ -585,9 +585,13 @@ its five colours.
 
 ### Parallel subagents and goals
 
-- `npm:pi-subagents@0.81.0`: parallel/background delegation and FleetView.
+- `npm:pi-subagents@0.90.0`: parallel/background delegation and FleetView.
   Use `/subagents-fleet` to inspect runs. Keep only one subagent implementation
-  enabled.
+  enabled. The pin moved from 0.81.0 on 2026-12-03 — none of the releases between
+  them carries a `Breaking:` entry, so the tool surface this setup calls is
+  unchanged; what arrived is workflow and run bookkeeping (a `label` per run,
+  `globalConcurrencyLimit` on a named `parallel`, finished workflows pruned from
+  disk instead of growing `async-subagent-runs`, Herdr `machine: "local"`).
 - `npm:@narumitw/pi-goal`: the selected standalone goal package, replacing the
   previous filtered `agent-stuff` goal extension.
 

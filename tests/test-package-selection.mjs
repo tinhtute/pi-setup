@@ -21,7 +21,7 @@ const expected = [
 	"npm:pi-web-access",
 	"npm:@juicesharp/rpiv-ask-user-question",
 	"npm:@tintinweb/pi-tasks",
-	"npm:pi-subagents@0.81.0",
+	"npm:pi-subagents@0.90.0",
 	"npm:@narumitw/pi-goal",
 	// Vendored 2026-10-23: pi-pretty was forked into extensions/pi-pretty so its
 	// renderer can be changed (working-indicator split, gradient work) without

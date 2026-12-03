@@ -13,11 +13,11 @@
     "npm:pi-web-access",
     "npm:@juicesharp/rpiv-ask-user-question",
     "npm:@tintinweb/pi-tasks",
-    "npm:pi-subagents@0.81.0",
     "npm:@narumitw/pi-goal",
     "extensions/pi-pretty",
     "https://github.com/5omeOtherGuy/pi-mistral-subscription",
-    "git:github.com/johnlindquist/pi-emphasis@f884b736c489944ee778ab951c7f78580f137b02"
+    "git:github.com/johnlindquist/pi-emphasis@f884b736c489944ee778ab951c7f78580f137b02",
+    "npm:pi-subagents@0.90.0"
   ],
   "terminal": {
     "imageWidthCells": 60
