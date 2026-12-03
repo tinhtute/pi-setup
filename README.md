@@ -25,6 +25,7 @@ bash setup/install.sh --dry-run
 | `extensions/*.ts` | `~/.pi/agent/extensions/` | Gradient banner, statusline footer, `$skill` autocomplete |
 | `extensions/rewind/` | `~/.pi/agent/extensions/rewind/` | Multi-file extension: trim old tool results from the model context (`/rewind`) |
 | `extensions/research-deep/` | `~/.pi/agent/extensions/research-deep/` | Multi-file extension: one question to every search provider at once, ranked by agreement (`research_deep` tool) |
+| `extensions/subq-provider.ts` | `~/.pi/agent/extensions/` | SubQ (Subquadratic) provider: discovers `subq-savant-*` from `GET /v1/models`; needs `SUBQ_API_KEY` |
 | `scripts/get-secret.sh` | `~/.pi/agent/scripts/` | Reads one key: exported variable first, then `~/.env`; mode `700` |
 | `config/settings.json` | `~/.pi/agent/settings.json` | Installed only if absent — otherwise diffed |
 | `config/models.json` | `~/.pi/agent/models.json` | Provider/model overrides; no literal keys — credentials come from `auth.json` or `!get-secret.sh` |
@@ -358,7 +359,25 @@ extension statuses.
 skills. Also supports multi-skill pipeline chains such as `$think -> $work`
 or `$think ➔ $work`, combining stages sequentially into a single pipeline prompt.
 
-These four extensions are plain TypeScript, loaded directly from
+**`subq-provider.ts`** — registers SubQ (Subquadratic) as a provider and discovers its
+chat models from `GET https://api.subq.ai/v1/models` at startup, so a new
+`subq-savant-*` release shows up in `/model` without editing a file. Only the IDs are
+discovered: the listing carries no context window and no price, so a metadata table
+supplies 4M tokens, a 65.5K output limit, and $0.10 in / $0.50 out / $0.01 cached input.
+The `subq-snap-*` decision models are filtered out — they answer on `/v1/systemone` with
+typed `noul`/`choice`/`score` results, not as a chat model.
+
+The provider runs on Chat Completions, not the Responses API. pi is a stateless client,
+so the Responses API's server-side history is unused; it also drops image parts without
+an error, reports `cached_tokens: 0` on every turn (pi would overstate cost by treating
+every input token as uncached), and calls a `max_output_tokens`-truncated answer
+`status: "completed"` — pi reads `finish_reason: "length"` to detect that. Savant fixes
+`temperature` at 1 and rejects `reasoning_effort: "none"`, so the models declare no
+`samplingParams` and `thinkingLevelMap` sends `low` for `off`. Needs `SUBQ_API_KEY`; with
+no resolvable credential pi keeps the extension loaded but hides the provider from
+`/model`.
+
+These extensions are plain TypeScript, loaded directly from
 `~/.pi/agent/extensions/`; the header and footer activate automatically in TUI mode.
 Tool rendering, skill chips, and summary cards are back to Pi's stock presentation — the
 custom versions were removed on 2026-10-21 and survive only in git history. The tool
@@ -662,6 +681,8 @@ pi-setup/
 3. Authenticate the model providers you use (`/login`, or the provider's own flow).
 4. For an existing config, merge the TinyFish/Firecrawl route above and run
    `/reload`. Adjust the search allowlist and route if you use other providers.
+5. Optional: add `SUBQ_API_KEY` to `~/.env` to enable the SubQ provider; use
+   `subq-savant-1.4` (or `-latest`) from `/model`.
 
 ## Not in this repo
 
