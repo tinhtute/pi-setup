@@ -49,6 +49,30 @@ describe("prompt editor", () => {
 		expect(editor.render(40)[1]).toBe(" \x1b[38;5;7m❯\x1b[39m draft");
 	});
 
+	it("renders into a copy so a cached render array is left alone", () => {
+		// pi-tui 1.6+ may hand back the same array every frame. Patching it in place
+		// would write the rail and the prompt into that cache and repeat on the next
+		// frame instead of rendering the editor's own lines.
+		class CachedEditor extends FakeEditor {
+			cache: string[] | undefined;
+			override render(width: number): string[] {
+				return (this.cache ??= super.render(width));
+			}
+		}
+		const PromptEditor = createPromptEditorClass(CachedEditor as unknown as CustomEditorConstructor, (text) => `<${text}>`);
+		const editor = new PromptEditor(
+			...([] as unknown as ConstructorParameters<CustomEditorConstructor>),
+		) as unknown as {
+			render(width: number): string[];
+			setPaddingX(padding: number): void;
+			cache: string[] | undefined;
+		};
+		editor.setPaddingX(4);
+
+		expect(editor.render(40)[1]).toBe(" <❯>    draft");
+		expect(editor.cache?.[1]).toBe("      draft");
+	});
+
 	it("keeps leading spaces in the input after the reserved prompt slot", () => {
 		class LeadingSpaceEditor extends FakeEditor {
 			override render(_width: number): string[] {

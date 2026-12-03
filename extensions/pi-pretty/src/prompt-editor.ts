@@ -164,7 +164,9 @@ export function createPromptEditorClass(
 		override render(width: number): string[] {
 			this.bottomBorderLine = "";
 			this.frame = undefined;
-			const lines = super.render(width);
+			// Copy: pi-tui 1.6+ may return a cached render array, so patching it in place
+			// would paint the rail and the prompt into the cache and repeat on later frames.
+			const lines = [...super.render(width)];
 			if (lines.length < 2) return lines;
 
 			if (!this.isScrolled) {
