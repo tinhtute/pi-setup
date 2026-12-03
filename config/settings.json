@@ -1,23 +1,26 @@
 {
-  "lastChangelogVersion": "1.5.2",
+  "lastChangelogVersion": "1.7.0",
   "theme": "system",
   "tuiMode": "fullscreen",
-  "hideThinkingBlock": false,
+  "hideThinkingBlock": true,
   "markdown": {
     "codeBlockIndent": "",
     "mermaid": "streaming"
   },
   "quietStartup": true,
+  "defaultTools": [
+    "+codemode"
+  ],
   "showHardwareCursor": true,
   "packages": [
     "npm:pi-web-access",
     "npm:@juicesharp/rpiv-ask-user-question",
-    "npm:@tintinweb/pi-tasks",
     "npm:pi-subagents@0.81.0",
     "npm:@narumitw/pi-goal",
     "extensions/pi-pretty",
-    "https://github.com/5omeOtherGuy/pi-mistral-subscription",
-    "git:github.com/johnlindquist/pi-emphasis@f884b736c489944ee778ab951c7f78580f137b02"
+    "git:github.com/johnlindquist/pi-emphasis@f884b736c489944ee778ab951c7f78580f137b02",
+    "npm:@tintinweb/pi-tasks",
+    "git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4"
   ],
   "terminal": {
     "imageWidthCells": 60
@@ -29,10 +32,49 @@
   "defaultModel": "deepseek-v4-1-flash-1017",
   "defaultThinkingLevel": "max",
   "steeringMode": "all",
+  "skills": [
+    "-~/.agents/skills/spring-working",
+    "-~/.agents/skills/turbo-mono-platform",
+    "-~/.agents/skills/create-cli",
+    "-~/.agents/skills/find-skills",
+    "-~/.agents/skills/prompt-leverage"
+  ],
+  "cacheWarming": "streaming",
+  "enableInstallTelemetry": false,
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "subagents": {
+    "agentOverrides": {
+      "claude-code": {
+        "disabled": true
+      },
+      "claude-code-writer": {
+        "disabled": true
+      },
+      "codex-exec": {
+        "disabled": true
+      },
+      "codex-exec-writer": {
+        "disabled": true
+      },
+      "cursor-agent": {
+        "disabled": true
+      },
+      "cursor-agent-writer": {
+        "disabled": true
+      }
+    }
+  },
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
     "{\"source\":\"npm:pi-subagents@0.81.0\",\"scope\":\"user\"}": "0.81.0",
     "{\"source\":\"extensions/pi-pretty\",\"scope\":\"user\"}": "0.8.0",
-    "{\"source\":\"npm:@narumitw/pi-goal\",\"scope\":\"user\"}": "0.55.3"
+    "{\"source\":\"npm:@narumitw/pi-goal\",\"scope\":\"user\"}": "0.55.12",
+    "{\"source\":\"npm:@tintinweb/pi-tasks\",\"scope\":\"user\"}": "0.9.1",
+    "{\"source\":\"git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4\",\"scope\":\"user\"}": "1.1.1"
   }
 }

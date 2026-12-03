@@ -29,10 +29,10 @@ const expected = [
 	// own (it re-registers read/edit) and owns neither ctx.ui.setHeader nor
 	// ctx.ui.setFooter, so custom-banner.ts and custom-footer.ts keep their jobs.
 	"extensions/pi-pretty",
-	// The mistral subscription plugin is the default provider's sign-in route. It is a URL
-	// source, not `git:`, so it carries no ref: see the pin assertion below for why the two
-	// forms are treated differently.
-	"https://github.com/5omeOtherGuy/pi-mistral-subscription",
+	// The mistral subscription plugin is the default provider's sign-in route. It moved from
+	// the unpinnable URL form (`github.com/5omeOtherGuy/pi-mistral-subscription`) to `git:`
+	// on 2026-12-03, so it now carries the commit behind v1.1.1 like pi-emphasis does.
+	"git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4",
 	// pi-emphasis draws the reply contract (`[[Done]]` pills, label icons, tree lines).
 	// It stays a git package rather than a vendored copy (owner's call, 2026-11-19) but
 	// is pinned to a commit: the branch tip used to be whatever upstream pushed last.
@@ -44,9 +44,9 @@ assert.deepEqual([...sources].sort(), [...expected].sort(), "the package list is
 // reconciles to the remote branch tip on every start, so the machine silently runs
 // whatever upstream pushed; the reply contract is not something to take on drift.
 //
-// The rule stops at `git:` on purpose. Pi documents `git:host/repo@ref` as the pinnable
-// form; the URL source above has no documented ref syntax, so it follows the default
-// branch by design and pinning it would mean changing how it resolves.
+// Every non-npm source is `git:` now that the mistral plugin moved to that form, so the
+// rule covers the whole set. A URL source has no documented ref syntax and follows the
+// default branch by design, which is why it is not allowed back.
 for (const source of sources) {
 	if (!source.startsWith("git:")) continue;
 	assert.match(
@@ -146,7 +146,9 @@ assert.equal(settings.showHardwareCursor, true,
 // The template mirrors the machine it was synced from. These values moved on
 // 2026-11-19 (pi 1.5.2, the mistral subscription provider) without this file following,
 // which left origin/main red; the assertions now name what the template actually ships.
-assert.equal(settings.lastChangelogVersion, "1.5.2");
+// Re-synced on 2026-12-03 against pi 1.7.0: the mistral plugin is now pi-oauth-mistral
+// (still the default provider's sign-in route, same `deepseek-v4-1-flash-1017` overlay).
+assert.equal(settings.lastChangelogVersion, "1.7.0");
 // Default is the mistral subscription provider, reached through that plugin's OAuth
 // sign-in flow (README, "Mistral subscription"). No key for it is committed, the same
 // rule hive's auth.json credential follows.
@@ -154,6 +156,9 @@ assert.equal(settings.defaultProvider, "mistral");
 assert.equal(settings.defaultModel, "deepseek-v4-1-flash-1017");
 assert.equal(settings.defaultThinkingLevel, "max");
 assert.equal(settings.steeringMode, "all");
+// `codemode` is an extra tool surface, so it stays an explicit opt-in in the template
+// rather than arriving with a package.
+assert.deepEqual(settings.defaultTools, ["+codemode"], "codemode is enabled by name");
 assert(!Object.hasOwn(settings, "extensions"), "builtin MCP must not stay disabled now that the adapter is gone");
 assert(!Object.hasOwn(settings, "pi-browser-use"), "no browser config may linger in the template");
 assert(!sources.some((source) => source === "git:github.com/ttttmr/pi-devin-oauth"),
