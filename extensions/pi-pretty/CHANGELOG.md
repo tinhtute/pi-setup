@@ -60,6 +60,18 @@ palette. `low` remains the resting colour; a configured list takes precedence ov
 label, so a `/theme` swap or a re-install with new settings kept serving the frames painted for
 the previous palette. The cache key now covers the mode, stops, weight, interval and resolved
 tier colours.
+- `preserveBoxBackground` dropped 256-colour foregrounds whose palette index fell in the 40-49 or
+100-107 background range (18 of 256), because the index was read as its own SGR code; it also
+skipped one argument too many after `48;2`, swallowing whatever code followed. Both branches now
+take exactly the arguments they own (port of upstream 0.9.0).
+- The prompt editor patches a copy of `Editor.render()` instead of the array itself: pi-tui 1.6+
+may return a cached render array, so the rail and prompt were written into the host's cache and
+could repeat on later frames (port of upstream 0.10.1).
+- `read`, `grep` and `find` merge their own `details` over the host's instead of replacing the
+object, so a `truncation` marker or any other host field survives (port of upstream 0.10.3).
+`grep` and `find` also forward `constrainedSampling` and `outputSchema` from the SDK definition,
+which `read` already did (upstream 0.10.3) — without them the host stops emitting
+`structuredContent`.
 
 ## [0.8.0] - 2026-10-22
 
