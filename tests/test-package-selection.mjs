@@ -29,10 +29,12 @@ const expected = [
 	// own (it re-registers read/edit) and owns neither ctx.ui.setHeader nor
 	// ctx.ui.setFooter, so custom-banner.ts and custom-footer.ts keep their jobs.
 	"extensions/pi-pretty",
-	// The mistral subscription plugin is the default provider's sign-in route. It is a URL
-	// source, not `git:`, so it carries no ref: see the pin assertion below for why the two
-	// forms are treated differently.
-	"https://github.com/5omeOtherGuy/pi-mistral-subscription",
+	// The mistral subscription plugin is the default provider's sign-in route. Swapped on
+	// 2026-12-03 from the URL form (`5omeOtherGuy/pi-mistral-subscription`) to this fork,
+	// which is what the machine installed and signs in with. It moved from `https://` to
+	// `git:` along the way, so it now owes a ref like every other git package: see the pin
+	// assertion below.
+	"git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4",
 	// pi-emphasis draws the reply contract (`[[Done]]` pills, label icons, tree lines).
 	// It stays a git package rather than a vendored copy (owner's call, 2026-11-19) but
 	// is pinned to a commit: the branch tip used to be whatever upstream pushed last.
@@ -45,8 +47,9 @@ assert.deepEqual([...sources].sort(), [...expected].sort(), "the package list is
 // whatever upstream pushed; the reply contract is not something to take on drift.
 //
 // The rule stops at `git:` on purpose. Pi documents `git:host/repo@ref` as the pinnable
-// form; the URL source above has no documented ref syntax, so it follows the default
-// branch by design and pinning it would mean changing how it resolves.
+// form and treats a commit or tag as pinned, while a bare `git:host/repo` reconciles to
+// the branch tip on every start. A `https://` source has no documented ref syntax at
+// all, which is one reason the mistral plugin was not kept in that form.
 for (const source of sources) {
 	if (!source.startsWith("git:")) continue;
 	assert.match(
@@ -146,8 +149,8 @@ assert.equal(settings.showHardwareCursor, true,
 // The template mirrors the machine it was synced from. These values moved on
 // 2026-11-19 (pi 1.5.2, the mistral subscription provider) without this file following,
 // which left origin/main red; the assertions now name what the template actually ships.
-// Re-synced 2026-12-03 at pi 1.7.0.
-assert.equal(settings.lastChangelogVersion, "1.7.0");
+// Re-synced 2026-12-03 at pi 1.8.0 (the machine moved again the same evening).
+assert.equal(settings.lastChangelogVersion, "1.8.0");
 // Default is the mistral subscription provider, reached through that plugin's OAuth
 // sign-in flow (README, "Mistral subscription"). No key for it is committed, the same
 // rule hive's auth.json credential follows.

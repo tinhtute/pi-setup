@@ -58,7 +58,7 @@ Children still run with an unrestricted `bash` in the parent environment — use
 
 ## Machine → repo sync
 
-The shared config was last synced from the current machine on 2026-12-03 (Pi 1.7.0).
+The shared config was last synced from the current machine on 2026-12-03 (Pi 1.8.0).
 `config/settings.json` mirrors the live package selection (`install.sh` compares the two
 with `cmp`, and Pi writes the live file without a trailing newline), and
 `config/models.json` matches too. Plugins and packages uninstalled on the machine have
@@ -69,7 +69,12 @@ installed packages on the machine (`@narumitw/pi-goal`, `pi-subagents`) are sync
 into the template; the 2026-12-03 pass carried what the machine moved to since
 (`@narumitw/pi-goal` 0.55.12, `@tintinweb/pi-tasks` 0.9.1, `pi-subagents` re-pinned
 from 0.81.0 to 0.90.0) plus `hideThinkingBlock: true`, which is how the machine now
-runs. `pi-pigment` was added to the template on 2026-10-21 and reverted on 2026-10-22:
+runs. A second pass the same evening, after Pi moved to 1.8.0, carried two things: the
+mistral sign-in plugin, which the machine had swapped from the `5omeOtherGuy` URL source
+to `git:github.com/heyhuynhgiabuu/pi-oauth-mistral` — now pinned to `a8bd505` (v1.1.1)
+because a `git:` source without a ref follows the branch tip — and the
+`extensionChangelogVersions` map, which the template had left a release behind
+(`@narumitw/pi-goal` 0.55.11 vs 0.55.12, `pi-subagents@0.90.0` missing entirely). `pi-pigment` was added to the template on 2026-10-21 and reverted on 2026-10-22:
 it was never installed on the machine, so the template only carried drift.
 `pi-lens` was dropped on 2026-10-22 as too heavy, re-adopted on 2026-10-23 once
 `pi-lsp-extension` and `context-mode` were removed, and dropped again on 2026-10-26:
@@ -94,7 +99,9 @@ reports readiness without printing the key.
 `mistral` is the other provider in use, and it is a built-in one: `pi-ai` ships the client
 and reads the `oauth` entry in `auth.json` like any other credential. What core does *not*
 ship is the flow — the sign-in against `console.mistral.ai` and the token refresh both live
-in `pi-mistral-subscription`, which is why that package stays in `packages`. Drop it and the
+in `pi-oauth-mistral` (installed as `git:github.com/heyhuynhgiabuu/pi-oauth-mistral`,
+pinned to `a8bd505`; until 2026-12-03 the template named `5omeOtherGuy/pi-mistral-subscription`
+instead), which is why that package stays in `packages`. Drop it and the
 account works until the access token expires, then strands, because nothing left can refresh
 it. The default model also survives without it only by luck: Pi's bundled catalog has no
 `deepseek-v4-1-flash-1017`, so the model arrives from the online catalog, with the package's
