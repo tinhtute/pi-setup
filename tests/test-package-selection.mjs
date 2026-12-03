@@ -146,7 +146,8 @@ assert.equal(settings.showHardwareCursor, true,
 // The template mirrors the machine it was synced from. These values moved on
 // 2026-11-19 (pi 1.5.2, the mistral subscription provider) without this file following,
 // which left origin/main red; the assertions now name what the template actually ships.
-assert.equal(settings.lastChangelogVersion, "1.5.2");
+// Re-synced 2026-12-03 at pi 1.7.0.
+assert.equal(settings.lastChangelogVersion, "1.7.0");
 // Default is the mistral subscription provider, reached through that plugin's OAuth
 // sign-in flow (README, "Mistral subscription"). No key for it is committed, the same
 // rule hive's auth.json credential follows.

@@ -58,7 +58,7 @@ Children still run with an unrestricted `bash` in the parent environment — use
 
 ## Machine → repo sync
 
-The shared config was last synced from the current machine on 2026-10-26 (Pi 1.4.0).
+The shared config was last synced from the current machine on 2026-12-03 (Pi 1.7.0).
 `config/settings.json` mirrors the live package selection (`install.sh` compares the two
 with `cmp`, and Pi writes the live file without a trailing newline), and
 `config/models.json` matches too. Plugins and packages uninstalled on the machine have
@@ -66,8 +66,11 @@ been removed from the repository (`pi-devin-local`, `agent-stuff`, `pi-advisor-f
 `pi-permission-system`, `pi-extension`, `pi-xai-oauth`), along with uninstalled extension
 scripts/configs (`decision-compact.ts`, Devin client patch, `advisor.json`). Newly
 installed packages on the machine (`@narumitw/pi-goal`, `pi-subagents@0.81.0`) are synced
-into the template. `pi-pigment` was added to the template on 2026-10-21 and reverted on
-2026-10-22: it was never installed on the machine, so the template only carried drift.
+into the template; the 2026-12-03 pass carried the version bumps the package registry
+recorded since (`@narumitw/pi-goal` 0.55.11, `@tintinweb/pi-tasks` 0.9.1) plus
+`hideThinkingBlock: true`, which is how the machine now runs. `pi-pigment` was added to
+the template on 2026-10-21 and reverted on 2026-10-22: it was never installed on the
+machine, so the template only carried drift.
 `pi-lens` was dropped on 2026-10-22 as too heavy, re-adopted on 2026-10-23 once
 `pi-lsp-extension` and `context-mode` were removed, and dropped again on 2026-10-26:
 its five always-on tools plus the on-demand activation path cost more than plain
@@ -101,7 +104,9 @@ overlay standing behind that.
 keep that proxy channel on one backend.
 
 Orca-generated `orca-*` extensions stay machine-local and are managed by Orca.
-`herdr-agent-state.ts` is the same deal: herdr installs it and overwrites it on update.
+`herdr-agent-state.ts` is the same deal: herdr installs it and overwrites it on update,
+and so is `superset-hooks.ts`, which the Superset terminal app drops in to emit its
+lifecycle hooks (a no-op outside a Superset pane). None of the three is versioned here.
 Do not copy credentials, sessions, caches, trust decisions, browser profiles,
 or installed package directories into this repo.
 
