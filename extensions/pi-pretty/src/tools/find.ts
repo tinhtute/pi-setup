@@ -59,6 +59,8 @@ async function sdkFindAsFindResult(
 	const prev = (result.details as FindDetails | undefined)?.notices ?? [];
 	const notices = [...parsed.notices, ...(Array.isArray(prev) ? prev : []), ...extraNotices];
 	result.details = {
+		// Preserve host-attached fields (`truncation`, for one) rather than replacing them.
+		...(result.details ?? {}),
 		_type: "findResult",
 		text: parsed.text,
 		pattern,
@@ -82,6 +84,8 @@ export function registerFindTool(
 		label: "Find",
 		description: sdkTool.description ?? "Find files matching a glob pattern",
 		parameters: sdkTool.parameters,
+		constrainedSampling: sdkTool.constrainedSampling,
+		outputSchema: sdkTool.outputSchema as ToolDefinition["outputSchema"],
 		renderShell: "self",
 
 		execute: wrapExecuteWithMetrics(async (tid, params, sig, _upd, ctx: ExtensionContext) => {

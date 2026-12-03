@@ -33,6 +33,8 @@ export function registerGrepTool(
 		label: "Grep",
 		description: sdkTool.description ?? "Search file contents by pattern",
 		parameters: sdkTool.parameters,
+		constrainedSampling: sdkTool.constrainedSampling,
+		outputSchema: sdkTool.outputSchema as ToolDefinition["outputSchema"],
 		renderShell: "self",
 
 		execute: wrapExecuteWithMetrics(async (tid, params, sig, _upd, ctx: ExtensionContext) => {
@@ -50,6 +52,9 @@ export function registerGrepTool(
 					.join("\n") ?? "";
 			const normalizedText = tc.trim() === "No matches found" ? "" : tc;
 			result.details = {
+				// Keep whatever the host attached (a `truncation` marker, for one) instead of
+				// replacing the object: the renderers read their own keys out of it.
+				...(result.details ?? {}),
 				_type: "grepResult",
 				text: normalizedText,
 				pattern,
