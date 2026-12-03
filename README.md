@@ -92,7 +92,9 @@ reports readiness without printing the key.
 `mistral` is the other provider in use, and it is a built-in one: `pi-ai` ships the client
 and reads the `oauth` entry in `auth.json` like any other credential. What core does *not*
 ship is the flow — the sign-in against `console.mistral.ai` and the token refresh both live
-in `pi-mistral-subscription`, which is why that package stays in `packages`. Drop it and the
+in `@heyhuynhgiabuu/pi-oauth-mistral`, installed as
+`git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd505` (v1.1.1), which is why that package
+stays in `packages`. Drop it and the
 account works until the access token expires, then strands, because nothing left can refresh
 it. The default model also survives without it only by luck: Pi's bundled catalog has no
 `deepseek-v4-1-flash-1017`, so the model arrives from the online catalog, with the package's
@@ -578,10 +580,11 @@ the installed pi version wins over any citation.
 
 ### Reply style and pills (pi-emphasis)
 
-`git:github.com/johnlindquist/pi-emphasis` is the one TUI dependency this repo does not
-vendor. It stays a git package — the owner's call on 2026-11-19 — pinned to commit
+`git:github.com/johnlindquist/pi-emphasis` is one of the two git dependencies this repo does
+not vendor. It stays a git package — the owner's call on 2026-11-19 — pinned to commit
 `f884b73` so an upstream push cannot change how replies look mid-week; a test fails if any
-`git:` package loses its commit or tag. It draws `[[Done]]` / `[[Failed]]` pills, an icon
+`git:` package loses its commit or tag, which is also why the mistral plugin above carries a
+commit rather than its `v1.1.1` tag. It draws `[[Done]]` / `[[Failed]]` pills, an icon
 per lead label, bold anchors, `→` arrows and `├──` tree lines, and it supplies the contract
 that used to live in a global `AGENTS.md`: label every reply, name states with a fixed pill
 vocabulary, and give every red or yellow pill the action it needs.
@@ -621,7 +624,7 @@ Pi 1.4.0 (2026-10-21) fixed these, ordered by how much they hurt here:
 | Fix | Issue | Why it lands here |
 | :--- | :--- | :--- |
 | Compaction and branch summaries use the model's output limit | [#9512](https://github.com/earendil-works/pi/issues/9512), [#9075](https://github.com/earendil-works/pi/issues/9075) | `generateSummary()` and `generateSummaryWithUsage()` ignore `reserveTokens` now, so long reasoning no longer fails with "generation hit the token cap". `/rewind` pushes context to the edge, so compaction runs often. |
-| Extension tools stay active after resume and `/tree` | [#11062](https://github.com/earendil-works/pi/issues/11062), [#11075](https://github.com/earendil-works/pi/issues/11075) | `account-pool` and `rewind` register commands and hooks; tools from an extension installed mid-session used to come back inactive. |
+| Extension tools stay active after resume and `/tree` | [#11062](https://github.com/earendil-works/pi/issues/11062), [#11075](https://github.com/earendil-works/pi/issues/11075) | `rewind` registers a command and hooks; tools from an extension installed mid-session used to come back inactive. |
 | Concurrent extension dialogs no longer hang | [#11166](https://github.com/earendil-works/pi/issues/11166), [#9909](https://github.com/earendil-works/pi/issues/9909) | A second `select`/`confirm`/`input`/`editor` used to replace the first and never settle its promise. Twenty-one extension entries is enough surface for that to bite. |
 | Extension imports of `@earendil-works/pi-ai/models` resolve | [#11156](https://github.com/earendil-works/pi/issues/11156) | The subpath is aliased by the extension loader, so `clampThinkingLevel` and friends load instead of failing the whole extension. |
 | Sessions survive a response cut off at the output limit | [#11227](https://github.com/earendil-works/pi/issues/11227) | The truncated tool call is dropped together with its results, instead of leaving an orphan that made every later request fail validation. |
@@ -644,7 +647,6 @@ pi-setup/
 │   ├── settings.json
 │   └── web-search.example.json
 ├── extensions/
-│   ├── account-pool/          # /pool
 │   ├── confirm-guard/         # dim-rail permission dialog
 │   ├── custom-banner.ts
 │   ├── custom-footer.ts
@@ -652,6 +654,7 @@ pi-setup/
 │   ├── pi-pretty/             # vendored renderer fork
 │   ├── research-deep/         # research_deep tool
 │   ├── rewind/                # /rewind
+│   ├── subq-provider.ts       # SubQ provider + model discovery
 │   └── tui-palette/           # theme tokens, shared; registers nothing
 ├── scripts/
 │   ├── get-secret.sh
@@ -661,17 +664,17 @@ pi-setup/
 └── tests/
     ├── lib/pi-modules.mjs      # locates Pi's runtime modules
     ├── run-all.mjs
-    ├── test-account-pool.mjs
     ├── test-confirm-guard.mjs
     ├── test-custom-footer.mjs
     ├── test-get-secret.mjs
+    ├── test-git-hooks.mjs
     ├── test-package-selection.mjs
     ├── test-palette-theme.mjs
     ├── test-peer-deps.mjs
     ├── test-research-deep.mjs
     ├── test-rewind.mjs
-    ├── test-web-search-config.mjs
-    └── test-worker-agent.mjs
+    ├── test-skill-health.mjs
+    └── test-web-search-config.mjs
 ```
 
 ## Manual steps after install
@@ -731,9 +734,11 @@ rm -rf ~/.pi/agent/extensions/pi-pretty
 rm ~/.pi/agent/extensions/custom-banner.ts
 rm ~/.pi/agent/extensions/custom-footer.ts
 rm ~/.pi/agent/extensions/dollar-skill.ts
+rm ~/.pi/agent/extensions/subq-provider.ts
 rm -r ~/.pi/agent/extensions/confirm-guard
-rm -rf ~/.pi/agent/extensions/account-pool
+rm -rf ~/.pi/agent/extensions/research-deep
 rm -rf ~/.pi/agent/extensions/rewind
+rm -rf ~/.pi/agent/extensions/tui-palette
 rm ~/.pi/agent/scripts/get-secret.sh
 ```
 
