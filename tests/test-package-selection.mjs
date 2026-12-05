@@ -62,8 +62,19 @@ for (const source of sources) {
 // The reply-style contract has exactly one home: the extension above. The repo once
 // carried it in a global AGENTS.md; a 0-byte leftover was still installed and read as
 // "no instructions" while the extension supplied the real rules, which is the ambiguity
-// this pins away.
-assert(!existsSync(new URL("../AGENTS.md", import.meta.url)), "the repo must not ship an AGENTS.md");
+// this pins away. Since 2026-12-05 a repo-root AGENTS.md is allowed only as the
+// zhrn-managed harness entrypoint: non-empty, wholly inside the ZHRN markers, and
+// carrying none of the reply-style rules that belong to the extension.
+const agentsMd = new URL("../AGENTS.md", import.meta.url);
+if (existsSync(agentsMd)) {
+	const body = readFileSync(agentsMd, "utf8");
+	assert.match(
+		body,
+		/<!-- ZHRN:BEGIN -->[\s\S]*<!-- ZHRN:END -->/,
+		"a shipped AGENTS.md must be the zhrn-managed block",
+	);
+	assert(!/reply.style/i.test(body), "the reply-style contract lives in the extension, not AGENTS.md");
+}
 assert(
 	!readFileSync(new URL("../setup/install.sh", import.meta.url), "utf8").includes("AGENTS.md"),
 	"install.sh must not install an AGENTS.md",
