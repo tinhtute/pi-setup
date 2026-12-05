@@ -19,7 +19,7 @@
 // `/theme` repaints every one of them, because they are pi's own colour names rather than
 // literals. The footer used to hardcode nine 256-colour ANSI escapes for byte parity with
 // `~/.claude/statusline.sh`; the owner replaced that rule on 2026-11-19 with "one accent
-// from the Pi theme" (see `.monows/plans/active/tui-palette-contract.md`, R3).
+// from the Pi theme" (see `.monows/plans/completed/tui-palette-contract.md`, R3).
 
 import type { Theme } from "@earendil-works/pi-coding-agent";
 

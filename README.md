@@ -329,7 +329,7 @@ two lines stay interchangeable. Colours do not: each segment asks
 and it can never disagree with the working indicator, the banner's neighbours, or the
 confirm dialog. Until 2026-11-19 the footer hardcoded nine 256-colour escapes to match the
 script byte for byte; that rule is gone (see `docs/plans/done/` for the parity-era notes
-and `.monows/plans/active/tui-palette-contract.md` for the replacement).
+and `.monows/plans/completed/tui-palette-contract.md` for the replacement).
 
 - `👾 model` in the theme's `accent`, then `effort` in `muted`. The effort segment is dropped
   when Pi reports no thinking level or `off`, exactly as the script drops an
