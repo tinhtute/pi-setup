@@ -204,6 +204,10 @@ for (const [id, provider] of providers) {
 			`${id}: apiKey must be $MY_KEY or !command, never a literal secret`);
 		assert(!/^(sk-|ghp_|AIza)/.test(provider.apiKey), `${id}: apiKey looks like a literal secret`);
 	}
+	// subq is registered by an extension that owns its model list; the entry here carries
+	// identity only, and the block below pins that. Every other custom provider must list
+	// its models, because models.json is the only source they have.
+	if (id === "subq") continue;
 	assert(Array.isArray(provider.models) && provider.models.length > 0,
 		`${id}: a custom provider needs at least one model entry`);
 	for (const model of provider.models) {
@@ -221,17 +225,15 @@ if (hive) {
 	assert(!Object.hasOwn(hive, "apiKey"),
 		"hive: no apiKey in models.json — the key belongs in auth.json via /login");
 }
-// subq joined on 2026-12-05 as a third custom provider, on the same rule: the key comes
-// from `pi auth login subq --api-key`, never from the file. Only the chat model is
-// declared; snap answers decisions, so it needs a classifier extension and stays out.
+// subq is a provider extension: it loads its model list from GET /v1/models, so the
+// models.json entry carries identity only (name, endpoint, api). A `models` list here
+// would be a second source that silently wins, and an apiKey would hide a missing login.
+// tests/test-subq-provider.mjs pins what the extension registers.
 const subq = models.providers.subq;
-assert.equal(subq?.baseUrl, "https://api.subq.ai/v1", "subq: the endpoint is pinned");
+assert(subq, "subq: models.json keeps the provider identity so /login can store a key");
+assert.equal(subq.baseUrl, "https://api.subq.ai/v1", "subq: the endpoint is pinned");
+assert(!Object.hasOwn(subq, "models"), "subq: the extension owns the catalog — no static list here");
 assert(!Object.hasOwn(subq, "apiKey"),
 	"subq: no apiKey in models.json — the key belongs in auth.json via /login");
-const savant = subq.models.find((model) => model.id === "subq-savant-1.4");
-assert(savant, "subq: subq-savant-1.4 is the declared chat model");
-assert.equal(savant.contextWindow, 4194304, "subq: savant reads a 4M-token context");
-assert.equal(savant.samplingParams?.temperature, 1, "subq: savant rejects every temperature but 1");
-assert.equal(savant.thinkingLevelMap?.medium, "high", "subq: the middle levels collapse onto low/high");
 console.log("PASS: synced packages, standalone goal/subagents, mistral default, models.json compat, "
 	+ "browser autodetection, removed packages absent, no literal secrets");

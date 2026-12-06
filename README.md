@@ -96,17 +96,19 @@ Because the credential comes from `auth.json` either way, a fresh clone needs on
 per provider it wants to use before those models resolve. `pi auth check --provider hive`
 reports readiness without printing the key.
 
-`subq` is a third custom provider, added 2026-12-05: `config/models.json` declares
-`https://api.subq.ai/v1` and one chat model, `subq-savant-1.4` — 4M-token context, text and
-image input, and reasoning at `low`/`high`/`max` only. Savant cannot switch reasoning off, so
-`minimal` maps up to `low` and `medium` up to `high`; temperature is pinned to `1` through
-`samplingParams` because the API rejects every other value. Published rates are $0.10 input,
-$0.01 cached input and $0.50 output per million tokens, and reasoning bills as output, so a
-short answer can cost more than its text suggests. The key stays out of the file, like
-hive's: run `pi auth login subq --api-key` once (or `/login subq`) and it lands in
-`auth.json`. SubQ's `snap` models answer decisions rather than chat, so they need a
-classifier extension and are deliberately absent here; `@underactive/pi-subq-provider`
-carries both models if that side is ever wanted.
+`subq` is a third provider, added 2026-12-05, and the only one that is an extension
+(`extensions/subq-provider/`, synced to `~/.pi/agent/extensions/`): SubQ ships model
+versions on its own schedule, so the list comes from `GET https://api.subq.ai/v1/models`
+through `refreshModels` instead of a static `models.json` entry. `lib/catalog.ts` holds the
+one measured model — `subq-savant-1.4`, 4M-token context, text and image input, reasoning at
+`low`/`high`/`max` only, temperature pinned to `1`, $0.10 input / $0.01 cached / $0.50 output
+per million tokens — plus the conservative profile every unmeasured id gets (128K context,
+8K output, text only, price 0) until someone measures it. Offline, without a credential, or
+behind a failing `GET /models`, the provider still offers the measured model, so a dead
+catalog costs the new ids rather than the provider. Pi asks for that list when it refreshes
+catalogs, which opening `/model` triggers in a session. Snap answers decisions rather than
+chat and is filtered out; `@underactive/pi-subq-provider` carries that side. The key stays
+out of the repo like hive's: run `pi auth login subq --api-key` once (or `/login subq`).
 
 `mistral` is the other provider in use, and it is a built-in one: `pi-ai` ships the client
 and reads the `oauth` entry in `auth.json` like any other credential. What core does *not*
