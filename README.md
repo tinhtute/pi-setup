@@ -96,6 +96,18 @@ Because the credential comes from `auth.json` either way, a fresh clone needs on
 per provider it wants to use before those models resolve. `pi auth check --provider hive`
 reports readiness without printing the key.
 
+`subq` is a third custom provider, added 2026-12-05: `config/models.json` declares
+`https://api.subq.ai/v1` and one chat model, `subq-savant-1.4` — 4M-token context, text and
+image input, and reasoning at `low`/`high`/`max` only. Savant cannot switch reasoning off, so
+`minimal` maps up to `low` and `medium` up to `high`; temperature is pinned to `1` through
+`samplingParams` because the API rejects every other value. Published rates are $0.10 input,
+$0.01 cached input and $0.50 output per million tokens, and reasoning bills as output, so a
+short answer can cost more than its text suggests. The key stays out of the file, like
+hive's: run `pi auth login subq --api-key` once (or `/login subq`) and it lands in
+`auth.json`. SubQ's `snap` models answer decisions rather than chat, so they need a
+classifier extension and are deliberately absent here; `@underactive/pi-subq-provider`
+carries both models if that side is ever wanted.
+
 `mistral` is the other provider in use, and it is a built-in one: `pi-ai` ships the client
 and reads the `oauth` entry in `auth.json` like any other credential. What core does *not*
 ship is the flow — the sign-in against `console.mistral.ai` and the token refresh both live
