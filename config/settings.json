@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.7.0",
+  "lastChangelogVersion": "1.8.0",
   "theme": "system",
   "tuiMode": "fullscreen",
   "hideThinkingBlock": true,
@@ -15,11 +15,11 @@
   "packages": [
     "npm:pi-web-access",
     "npm:@juicesharp/rpiv-ask-user-question",
-    "npm:pi-subagents@0.81.0",
+    "npm:@tintinweb/pi-tasks",
     "npm:@narumitw/pi-goal",
     "extensions/pi-pretty",
     "git:github.com/johnlindquist/pi-emphasis@f884b736c489944ee778ab951c7f78580f137b02",
-    "npm:@tintinweb/pi-tasks",
+    "npm:pi-subagents@0.90.0",
     "git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4"
   ],
   "terminal": {
@@ -75,6 +75,7 @@
     "{\"source\":\"extensions/pi-pretty\",\"scope\":\"user\"}": "0.8.0",
     "{\"source\":\"npm:@narumitw/pi-goal\",\"scope\":\"user\"}": "0.55.12",
     "{\"source\":\"npm:@tintinweb/pi-tasks\",\"scope\":\"user\"}": "0.9.1",
-    "{\"source\":\"git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4\",\"scope\":\"user\"}": "1.1.1"
+    "{\"source\":\"git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4\",\"scope\":\"user\"}": "1.1.1",
+    "{\"source\":\"npm:pi-subagents@0.90.0\",\"scope\":\"user\"}": "0.90.0"
   }
 }

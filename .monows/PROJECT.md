@@ -25,4 +25,4 @@
 - entrypoints: `setup/install.sh` (machine), `extensions/*/index.ts` or `extensions/pi-pretty/src/index.ts` (runtime), `tests/run-all.mjs` (gate).
 
 ## What are we working on right now?
-- plan: .monows/plans/active/tui-palette-contract.md (active)
+- plan: none (no active plan; the finished three sit under `.monows/plans/completed/`)

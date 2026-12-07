@@ -46,6 +46,11 @@
           }
         }
       }
+    },
+    "subq": {
+      "name": "SubQ",
+      "baseUrl": "https://api.subq.ai/v1",
+      "api": "openai-completions"
     }
   }
 }

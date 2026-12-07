@@ -21,7 +21,7 @@ const expected = [
 	"npm:pi-web-access",
 	"npm:@juicesharp/rpiv-ask-user-question",
 	"npm:@tintinweb/pi-tasks",
-	"npm:pi-subagents@0.81.0",
+	"npm:pi-subagents@0.90.0",
 	"npm:@narumitw/pi-goal",
 	// Vendored 2026-10-23: pi-pretty was forked into extensions/pi-pretty so its
 	// renderer can be changed (working-indicator split, gradient work) without
@@ -29,9 +29,11 @@ const expected = [
 	// own (it re-registers read/edit) and owns neither ctx.ui.setHeader nor
 	// ctx.ui.setFooter, so custom-banner.ts and custom-footer.ts keep their jobs.
 	"extensions/pi-pretty",
-	// The mistral subscription plugin is the default provider's sign-in route. It moved from
-	// the unpinnable URL form (`github.com/5omeOtherGuy/pi-mistral-subscription`) to `git:`
-	// on 2026-12-03, so it now carries the commit behind v1.1.1 like pi-emphasis does.
+	// The mistral subscription plugin is the default provider's sign-in route. Swapped on
+	// 2026-12-03 from the URL form (`5omeOtherGuy/pi-mistral-subscription`) to this fork,
+	// which is what the machine installed and signs in with. It moved from `https://` to
+	// `git:` along the way, so it now owes a ref like every other git package: see the pin
+	// assertion below.
 	"git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd5055d5f4c0a617b19f4d1e874c62f656f0d4",
 	// pi-emphasis draws the reply contract (`[[Done]]` pills, label icons, tree lines).
 	// It stays a git package rather than a vendored copy (owner's call, 2026-11-19) but
@@ -44,9 +46,10 @@ assert.deepEqual([...sources].sort(), [...expected].sort(), "the package list is
 // reconciles to the remote branch tip on every start, so the machine silently runs
 // whatever upstream pushed; the reply contract is not something to take on drift.
 //
-// Every non-npm source is `git:` now that the mistral plugin moved to that form, so the
-// rule covers the whole set. A URL source has no documented ref syntax and follows the
-// default branch by design, which is why it is not allowed back.
+// The rule stops at `git:` on purpose. Pi documents `git:host/repo@ref` as the pinnable
+// form and treats a commit or tag as pinned, while a bare `git:host/repo` reconciles to
+// the branch tip on every start. A `https://` source has no documented ref syntax at
+// all, which is one reason the mistral plugin was not kept in that form.
 for (const source of sources) {
 	if (!source.startsWith("git:")) continue;
 	assert.match(
@@ -59,8 +62,19 @@ for (const source of sources) {
 // The reply-style contract has exactly one home: the extension above. The repo once
 // carried it in a global AGENTS.md; a 0-byte leftover was still installed and read as
 // "no instructions" while the extension supplied the real rules, which is the ambiguity
-// this pins away.
-assert(!existsSync(new URL("../AGENTS.md", import.meta.url)), "the repo must not ship an AGENTS.md");
+// this pins away. Since 2026-12-05 a repo-root AGENTS.md is allowed only as the
+// zhrn-managed harness entrypoint: non-empty, wholly inside the ZHRN markers, and
+// carrying none of the reply-style rules that belong to the extension.
+const agentsMd = new URL("../AGENTS.md", import.meta.url);
+if (existsSync(agentsMd)) {
+	const body = readFileSync(agentsMd, "utf8");
+	assert.match(
+		body,
+		/<!-- ZHRN:BEGIN -->[\s\S]*<!-- ZHRN:END -->/,
+		"a shipped AGENTS.md must be the zhrn-managed block",
+	);
+	assert(!/reply.style/i.test(body), "the reply-style contract lives in the extension, not AGENTS.md");
+}
 assert(
 	!readFileSync(new URL("../setup/install.sh", import.meta.url), "utf8").includes("AGENTS.md"),
 	"install.sh must not install an AGENTS.md",
@@ -146,9 +160,8 @@ assert.equal(settings.showHardwareCursor, true,
 // The template mirrors the machine it was synced from. These values moved on
 // 2026-11-19 (pi 1.5.2, the mistral subscription provider) without this file following,
 // which left origin/main red; the assertions now name what the template actually ships.
-// Re-synced on 2026-12-03 against pi 1.7.0: the mistral plugin is now pi-oauth-mistral
-// (still the default provider's sign-in route, same `deepseek-v4-1-flash-1017` overlay).
-assert.equal(settings.lastChangelogVersion, "1.7.0");
+// Re-synced 2026-12-03 at pi 1.8.0 (the machine moved again the same evening).
+assert.equal(settings.lastChangelogVersion, "1.8.0");
 // Default is the mistral subscription provider, reached through that plugin's OAuth
 // sign-in flow (README, "Mistral subscription"). No key for it is committed, the same
 // rule hive's auth.json credential follows.
@@ -194,6 +207,10 @@ for (const [id, provider] of providers) {
 			`${id}: apiKey must be $MY_KEY or !command, never a literal secret`);
 		assert(!/^(sk-|ghp_|AIza)/.test(provider.apiKey), `${id}: apiKey looks like a literal secret`);
 	}
+	// subq is registered by an extension that owns its model list; the entry here carries
+	// identity only, and the block below pins that. Every other custom provider must list
+	// its models, because models.json is the only source they have.
+	if (id === "subq") continue;
 	assert(Array.isArray(provider.models) && provider.models.length > 0,
 		`${id}: a custom provider needs at least one model entry`);
 	for (const model of provider.models) {
@@ -211,5 +228,15 @@ if (hive) {
 	assert(!Object.hasOwn(hive, "apiKey"),
 		"hive: no apiKey in models.json — the key belongs in auth.json via /login");
 }
+// subq is a provider extension: it loads its model list from GET /v1/models, so the
+// models.json entry carries identity only (name, endpoint, api). A `models` list here
+// would be a second source that silently wins, and an apiKey would hide a missing login.
+// tests/test-subq-provider.mjs pins what the extension registers.
+const subq = models.providers.subq;
+assert(subq, "subq: models.json keeps the provider identity so /login can store a key");
+assert.equal(subq.baseUrl, "https://api.subq.ai/v1", "subq: the endpoint is pinned");
+assert(!Object.hasOwn(subq, "models"), "subq: the extension owns the catalog — no static list here");
+assert(!Object.hasOwn(subq, "apiKey"),
+	"subq: no apiKey in models.json — the key belongs in auth.json via /login");
 console.log("PASS: synced packages, standalone goal/subagents, mistral default, models.json compat, "
 	+ "browser autodetection, removed packages absent, no literal secrets");

@@ -51,3 +51,5 @@ extensions/pi-pretty/*.tsbuildinfo
 
 # --- Local workflow artifacts (plan locks, session state) ---
 .harness/
+# zhrn managed set
+/.zhrn/

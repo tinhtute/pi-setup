@@ -25,7 +25,7 @@ bash setup/install.sh --dry-run
 | `extensions/*.ts` | `~/.pi/agent/extensions/` | Gradient banner, statusline footer, `$skill` autocomplete |
 | `extensions/rewind/` | `~/.pi/agent/extensions/rewind/` | Multi-file extension: trim old tool results from the model context (`/rewind`) |
 | `extensions/research-deep/` | `~/.pi/agent/extensions/research-deep/` | Multi-file extension: one question to every search provider at once, ranked by agreement (`research_deep` tool) |
-| `extensions/subq-provider.ts` | `~/.pi/agent/extensions/` | SubQ (Subquadratic) provider: discovers `subq-savant-*` from `GET /v1/models`; needs `SUBQ_API_KEY` |
+| `extensions/subq-provider/` | `~/.pi/agent/extensions/subq-provider/` | Multi-file extension: SubQ (Subquadratic) provider, discovers `subq-savant-*` from `GET /v1/models`; needs `SUBQ_API_KEY` |
 | `scripts/get-secret.sh` | `~/.pi/agent/scripts/` | Reads one key: exported variable first, then `~/.env`; mode `700` |
 | `config/settings.json` | `~/.pi/agent/settings.json` | Installed only if absent — otherwise diffed |
 | `config/models.json` | `~/.pi/agent/models.json` | Provider/model overrides; no literal keys — credentials come from `auth.json` or `!get-secret.sh` |
@@ -59,16 +59,24 @@ Children still run with an unrestricted `bash` in the parent environment — use
 
 ## Machine → repo sync
 
-The shared config was last synced from the current machine on 2026-10-26 (Pi 1.4.0).
+The shared config was last synced from the current machine on 2026-12-03 (Pi 1.8.0).
 `config/settings.json` mirrors the live package selection (`install.sh` compares the two
 with `cmp`, and Pi writes the live file without a trailing newline), and
 `config/models.json` matches too. Plugins and packages uninstalled on the machine have
 been removed from the repository (`pi-devin-local`, `agent-stuff`, `pi-advisor-flow`, `pi-smart-fetch`,
 `pi-permission-system`, `pi-extension`, `pi-xai-oauth`), along with uninstalled extension
 scripts/configs (`decision-compact.ts`, Devin client patch, `advisor.json`). Newly
-installed packages on the machine (`@narumitw/pi-goal`, `pi-subagents@0.81.0`) are synced
-into the template. `pi-pigment` was added to the template on 2026-10-21 and reverted on
-2026-10-22: it was never installed on the machine, so the template only carried drift.
+installed packages on the machine (`@narumitw/pi-goal`, `pi-subagents`) are synced
+into the template; the 2026-12-03 pass carried what the machine moved to since
+(`@narumitw/pi-goal` 0.55.12, `@tintinweb/pi-tasks` 0.9.1, `pi-subagents` re-pinned
+from 0.81.0 to 0.90.0) plus `hideThinkingBlock: true`, which is how the machine now
+runs. A second pass the same evening, after Pi moved to 1.8.0, carried two things: the
+mistral sign-in plugin, which the machine had swapped from the `5omeOtherGuy` URL source
+to `git:github.com/heyhuynhgiabuu/pi-oauth-mistral` — now pinned to `a8bd505` (v1.1.1)
+because a `git:` source without a ref follows the branch tip — and the
+`extensionChangelogVersions` map, which the template had left a release behind
+(`@narumitw/pi-goal` 0.55.11 vs 0.55.12, `pi-subagents@0.90.0` missing entirely). `pi-pigment` was added to the template on 2026-10-21 and reverted on 2026-10-22:
+it was never installed on the machine, so the template only carried drift.
 `pi-lens` was dropped on 2026-10-22 as too heavy, re-adopted on 2026-10-23 once
 `pi-lsp-extension` and `context-mode` were removed, and dropped again on 2026-10-26:
 its five always-on tools plus the on-demand activation path cost more than plain
@@ -89,12 +97,26 @@ Because the credential comes from `auth.json` either way, a fresh clone needs on
 per provider it wants to use before those models resolve. `pi auth check --provider hive`
 reports readiness without printing the key.
 
+`subq` is a third provider, added 2026-12-05, and the only one that is an extension
+(`extensions/subq-provider/`, synced to `~/.pi/agent/extensions/`): SubQ ships model
+versions on its own schedule, so the list comes from `GET https://api.subq.ai/v1/models`
+through `refreshModels` instead of a static `models.json` entry. `lib/catalog.ts` holds the
+one measured model — `subq-savant-1.4`, 4M-token context, text and image input, reasoning at
+`low`/`high`/`max` only, temperature pinned to `1`, $0.10 input / $0.01 cached / $0.50 output
+per million tokens — plus the conservative profile every unmeasured id gets (128K context,
+8K output, text only, price 0) until someone measures it. Offline, without a credential, or
+behind a failing `GET /models`, the provider still offers the measured model, so a dead
+catalog costs the new ids rather than the provider. Pi asks for that list when it refreshes
+catalogs, which opening `/model` triggers in a session. Snap answers decisions rather than
+chat and is filtered out; `@underactive/pi-subq-provider` carries that side. The key stays
+out of the repo like hive's: run `pi auth login subq --api-key` once (or `/login subq`).
+
 `mistral` is the other provider in use, and it is a built-in one: `pi-ai` ships the client
 and reads the `oauth` entry in `auth.json` like any other credential. What core does *not*
 ship is the flow — the sign-in against `console.mistral.ai` and the token refresh both live
-in `@heyhuynhgiabuu/pi-oauth-mistral`, installed as
-`git:github.com/heyhuynhgiabuu/pi-oauth-mistral@a8bd505` (v1.1.1), which is why that package
-stays in `packages`. Drop it and the
+in `pi-oauth-mistral` (installed as `git:github.com/heyhuynhgiabuu/pi-oauth-mistral`,
+pinned to `a8bd505`; until 2026-12-03 the template named `5omeOtherGuy/pi-mistral-subscription`
+instead), which is why that package stays in `packages`. Drop it and the
 account works until the access token expires, then strands, because nothing left can refresh
 it. The default model also survives without it only by luck: Pi's bundled catalog has no
 `deepseek-v4-1-flash-1017`, so the model arrives from the online catalog, with the package's
@@ -104,7 +126,9 @@ overlay standing behind that.
 keep that proxy channel on one backend.
 
 Orca-generated `orca-*` extensions stay machine-local and are managed by Orca.
-`herdr-agent-state.ts` is the same deal: herdr installs it and overwrites it on update.
+`herdr-agent-state.ts` is the same deal: herdr installs it and overwrites it on update,
+and so is `superset-hooks.ts`, which the Superset terminal app drops in to emit its
+lifecycle hooks (a no-op outside a Superset pane). None of the three is versioned here.
 Do not copy credentials, sessions, caches, trust decisions, browser profiles,
 or installed package directories into this repo.
 
@@ -320,7 +344,7 @@ two lines stay interchangeable. Colours do not: each segment asks
 and it can never disagree with the working indicator, the banner's neighbours, or the
 confirm dialog. Until 2026-11-19 the footer hardcoded nine 256-colour escapes to match the
 script byte for byte; that rule is gone (see `docs/plans/done/` for the parity-era notes
-and `.monows/plans/active/tui-palette-contract.md` for the replacement).
+and `.monows/plans/completed/tui-palette-contract.md` for the replacement).
 
 - `👾 model` in the theme's `accent`, then `effort` in `muted`. The effort segment is dropped
   when Pi reports no thinking level or `off`, exactly as the script drops an
@@ -361,7 +385,7 @@ extension statuses.
 skills. Also supports multi-skill pipeline chains such as `$think -> $work`
 or `$think ➔ $work`, combining stages sequentially into a single pipeline prompt.
 
-**`subq-provider.ts`** — registers SubQ (Subquadratic) as a provider and discovers its
+**`subq-provider/`** — registers SubQ (Subquadratic) as a provider and discovers its
 chat models from `GET https://api.subq.ai/v1/models` at startup, so a new
 `subq-savant-*` release shows up in `/model` without editing a file. Only the IDs are
 discovered: the listing carries no context window and no price, so a metadata table
@@ -431,13 +455,13 @@ choice on 2026-10-22:
 | `pi-web-access` | `web_search`, `fetch_content`, `source_check` |
 | `@tintinweb/pi-tasks` | `Task*` tools, task widget, `/tasks`; replaced `@juicesharp/rpiv-todo` on 2026-11-18 — `todo` measured 738 calls |
 | `@juicesharp/rpiv-ask-user-question` | `ask_user_question` (36 calls) |
-| `pi-subagents@0.81.0` | `subagent`, `bg_wait`, FleetView |
+| `pi-subagents@0.90.0` | `subagent`, `bg_wait`, FleetView |
 | `@narumitw/pi-goal` | `goal_*` tools and `/goal` |
 | `@heyhuynhgiabuu/pi-pretty` | message and tool rendering (see below); re-registers `read`/`bash`/`find`/`grep`, owns no header or footer |
 
 `pi-tasks` runs standalone here: `TaskExecute` and auto-cascade speak
 `@tintinweb/pi-subagents`' RPC (`subagents:rpc:ping` / `:spawn` / `:consume`), while
-the `pi-subagents@0.81.0` above answers on `subagents:rpc:v1:*`. Until
+the `pi-subagents@0.90.0` above answers on `subagents:rpc:v1:*`. Until
 [tintinweb/pi-tasks#50](https://github.com/tintinweb/pi-tasks/issues/50) lands an
 adapter, those two tools report that no subagent backend is present. Task storage
 is set to `session-global` in `~/.pi/agent/tasks-config.json`, so task files live
@@ -602,9 +626,13 @@ its five colours.
 
 ### Parallel subagents and goals
 
-- `npm:pi-subagents@0.81.0`: parallel/background delegation and FleetView.
+- `npm:pi-subagents@0.90.0`: parallel/background delegation and FleetView.
   Use `/subagents-fleet` to inspect runs. Keep only one subagent implementation
-  enabled.
+  enabled. The pin moved from 0.81.0 on 2026-12-03 — none of the releases between
+  them carries a `Breaking:` entry, so the tool surface this setup calls is
+  unchanged; what arrived is workflow and run bookkeeping (a `label` per run,
+  `globalConcurrencyLimit` on a named `parallel`, finished workflows pruned from
+  disk instead of growing `async-subagent-runs`, Herdr `machine: "local"`).
 - `npm:@narumitw/pi-goal`: the selected standalone goal package, replacing the
   previous filtered `agent-stuff` goal extension.
 
@@ -654,7 +682,7 @@ pi-setup/
 │   ├── pi-pretty/             # vendored renderer fork
 │   ├── research-deep/         # research_deep tool
 │   ├── rewind/                # /rewind
-│   ├── subq-provider.ts       # SubQ provider + model discovery
+│   ├── subq-provider/         # SubQ provider + model discovery
 │   └── tui-palette/           # theme tokens, shared; registers nothing
 ├── scripts/
 │   ├── get-secret.sh
@@ -734,7 +762,7 @@ rm -rf ~/.pi/agent/extensions/pi-pretty
 rm ~/.pi/agent/extensions/custom-banner.ts
 rm ~/.pi/agent/extensions/custom-footer.ts
 rm ~/.pi/agent/extensions/dollar-skill.ts
-rm ~/.pi/agent/extensions/subq-provider.ts
+rm -r ~/.pi/agent/extensions/subq-provider
 rm -r ~/.pi/agent/extensions/confirm-guard
 rm -rf ~/.pi/agent/extensions/research-deep
 rm -rf ~/.pi/agent/extensions/rewind
