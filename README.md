@@ -104,7 +104,9 @@ through `refreshModels` instead of a static `models.json` entry. `lib/catalog.ts
 one measured model — `subq-savant-1.4`, 4M-token context, text and image input, reasoning at
 `low`/`high`/`max` only, temperature pinned to `1`, $0.10 input / $0.01 cached / $0.50 output
 per million tokens — plus the conservative profile every unmeasured id gets (128K context,
-8K output, text only, price 0) until someone measures it. Offline, without a credential, or
+8K output, text only, price 0) until someone measures it. The `-latest` alias
+(`subq-savant-latest`) borrows the measured entry's metadata under its own id, because the
+listing carries both and an alias left unmeasured would register as `reasoning: false`. Offline, without a credential, or
 behind a failing `GET /models`, the provider still offers the measured model, so a dead
 catalog costs the new ids rather than the provider. Pi asks for that list when it refreshes
 catalogs, which opening `/model` triggers in a session. Snap answers decisions rather than
@@ -389,6 +391,8 @@ chat models from `GET https://api.subq.ai/v1/models` at startup, so a new
 `subq-savant-*` release shows up in `/model` without editing a file. Only the IDs are
 discovered: the listing carries no context window and no price, so a metadata table
 supplies 4M tokens, a 65.5K output limit, and $0.10 in / $0.50 out / $0.01 cached input.
+A `-latest` alias resolves to the measured release it points at (`ALIASES`), so it keeps
+Savant's reasoning and limits instead of falling back to the unmeasured profile.
 The `subq-snap-*` decision models are filtered out — they answer on `/v1/systemone` with
 typed `noul`/`choice`/`score` results, not as a chat model.
 
