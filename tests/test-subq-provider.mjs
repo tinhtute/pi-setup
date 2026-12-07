@@ -132,6 +132,25 @@ await test("R4 /models replaces the list, keeps measurements, drops Snap", async
 	assert.equal(unmeasured.samplingParams.temperature, 1);
 });
 
+// R4b — alias
+await test("R4b subq-savant-latest borrows the measured metadata", async () => {
+	const { models } = await refresh({}, () => json({
+		data: [
+			{ id: "subq-savant-latest", name: "SubQ Savant Latest" },
+			{ id: SAVANT, name: "SubQ Savant 1.4" },
+			{ id: "subq-unmeasured-9", name: "Unmeasured" },
+		],
+	}));
+	assert.deepEqual(models.map((model) => model.id), [SAVANT, "subq-savant-latest", "subq-unmeasured-9"],
+		"an alias sorts with the measured models, not with the unmeasured ones");
+	const alias = models.find((model) => model.id === "subq-savant-latest");
+	assert.equal(alias.reasoning, true, "the alias must not hide Savant's reasoning");
+	assert.equal(alias.contextWindow, 4_194_304);
+	assert.equal(alias.cost.output, 0.5);
+	assert.equal(alias.name, "SubQ Savant Latest", "the alias keeps the API's display name");
+	assert.deepEqual(alias.thinkingLevelMap, models[0].thinkingLevelMap);
+});
+
 // R5 — request shape
 await test("R5 the request carries the bearer key and the caller's signal", async () => {
 	const controller = new AbortController();

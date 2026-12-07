@@ -63,6 +63,21 @@ const KNOWN: Record<string, ChatModel> = {
 	},
 };
 
+/**
+ * `/models` lists a versioned id and a `-latest` alias side by side. The alias carries the
+ * same metadata as the release it points at: without this, `subq-savant-latest` would
+ * register as an unmeasured model with `reasoning: false`, and pi would hide Savant's
+ * reasoning entirely. Update the target when a new Savant version is measured above.
+ */
+const ALIASES: Record<string, string> = {
+	"subq-savant-latest": "subq-savant-1.4",
+};
+
+/** Measured metadata for an id, following one alias hop. */
+function knownModel(id: string): ChatModel | undefined {
+	return KNOWN[ALIASES[id] ?? id];
+}
+
 /** The offline seed: what /model offers before /models has ever answered. */
 export const FALLBACK_MODELS: ChatModel[] = [KNOWN["subq-savant-1.4"] as ChatModel];
 
@@ -102,11 +117,21 @@ export function catalogFromPayload(payload: unknown): ChatModel[] {
 		const name = typeof (entry as { name?: unknown })?.name === "string"
 			? (entry as { name: string }).name.trim()
 			: undefined;
-		byId.set(id, KNOWN[id] ?? unknownChatModel(id, name));
+		const known = knownModel(id);
+		if (known === undefined) {
+			byId.set(id, unknownChatModel(id, name));
+		} else if (KNOWN[id] !== undefined) {
+			// A measured id keeps its own metadata, name included: an upstream rename
+			// must not make /model read as a different model.
+			byId.set(id, known);
+		} else {
+			// An alias keeps its own id and the API's display name, but borrows the metadata.
+			byId.set(id, { ...known, id, ...(name !== undefined ? { name } : {}) });
+		}
 	}
 	// Known models first, then the unmeasured ones: /model reads top-down.
 	return [...byId.values()].sort((left, right) => {
-		const known = Number(KNOWN[right.id] !== undefined) - Number(KNOWN[left.id] !== undefined);
+		const known = Number(knownModel(right.id) !== undefined) - Number(knownModel(left.id) !== undefined);
 		return known !== 0 ? known : left.id.localeCompare(right.id);
 	});
 }
