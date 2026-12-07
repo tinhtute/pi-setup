@@ -114,13 +114,12 @@ out of the repo like hive's: run `pi auth login subq --api-key` once (or `/login
 `mistral` is the other provider in use, and it is a built-in one: `pi-ai` ships the client
 and reads the `oauth` entry in `auth.json` like any other credential. What core does *not*
 ship is the flow — the sign-in against `console.mistral.ai` and the token refresh both live
-in `pi-oauth-mistral` (installed as `git:github.com/heyhuynhgiabuu/pi-oauth-mistral`,
-pinned to `a8bd505`; until 2026-12-03 the template named `5omeOtherGuy/pi-mistral-subscription`
-instead), which is why that package stays in `packages`. Drop it and the
-account works until the access token expires, then strands, because nothing left can refresh
-it. The default model also survives without it only by luck: Pi's bundled catalog has no
-`deepseek-v4-1-flash-1017`, so the model arrives from the online catalog, with the package's
-overlay standing behind that.
+in `pi-oauth-mistral` (installed as `git:github.com/heyhuynhgiabuu/pi-oauth-mistral`, pinned
+to `a8bd505`; until 2026-12-03 the template named `5omeOtherGuy/pi-mistral-subscription`
+instead), which is why that package stays in `packages`. Drop it and the account works until
+the access token expires, then strands, because nothing left can refresh it. The default model
+also survives without it only by luck: Pi's bundled catalog has no `deepseek-v4-1-flash-1017`,
+so the model arrives from the online catalog, with the package's overlay standing behind that.
 
 `config/models.json` also carries the `opencode-go` session-affinity compat overrides that
 keep that proxy channel on one backend.
