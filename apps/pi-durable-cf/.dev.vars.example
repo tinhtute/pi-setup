@@ -1,0 +1,9 @@
+# Copy to .dev.vars for `wrangler dev`. Both are required.
+# .dev.vars is gitignored; never commit real values.
+
+# SubQ (Subquadratic) API key — https://api.subq.ai/v1
+SUBQ_API_KEY=
+
+# Bearer token every API request must present. Generate one:
+#   openssl rand -hex 32
+API_TOKEN=
