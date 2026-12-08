@@ -687,6 +687,8 @@ pi-setup/
 │   ├── rewind/                # /rewind
 │   ├── subq-provider/         # SubQ provider + model discovery
 │   └── tui-palette/           # theme tokens, shared; registers nothing
+├── apps/
+│   └── pi-durable-cf/         # Pi Durable in a Durable Object, SubQ models
 ├── scripts/
 │   ├── get-secret.sh
 │   └── test-custom-footer.mjs

@@ -330,6 +330,11 @@ Durable 1.5.2 code.
 
 ## Samples
 
+- `apps/pi-durable-cf/` — this repo's own scaffold: route 1 (`PiHarness` plus
+  `Lifecycle`), SubQ as the model provider, bearer-auth HTTP, one object per
+  session. Built 2026-12-08 on Pi 1.8.0 and `agents` 0.35.0, so it is newer than
+  the rest of this note; its README lists what was verified locally, including a
+  killed `wrangler dev` resuming an interrupted generation through the alarm.
 - `earendil-works/pi-durable-cloudflare` — the multiplayer chat from Earendil's
   post: one DO per session, hibernatable WebSockets, multiple conversations and
   forks, scheduled self-wake, a `search_history` subagent. Its `package.json`
