@@ -1,0 +1,25 @@
+{
+  "name": "pi-durable-cf",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pi Durable hosted in a Cloudflare Durable Object, with SubQ as the model provider",
+  "scripts": {
+    "types": "wrangler types",
+    "check": "wrangler types && tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "dependencies": {
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-durable": "1.8.0",
+    "@earendil-works/pi-schema": "1.8.0",
+    "agents": "0.35.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "wrangler": "4.171.1"
+  }
+}
