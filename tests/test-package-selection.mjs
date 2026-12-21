@@ -160,13 +160,14 @@ assert.equal(settings.showHardwareCursor, true,
 // The template mirrors the machine it was synced from. These values moved on
 // 2026-11-19 (pi 1.5.2, the mistral subscription provider) without this file following,
 // which left origin/main red; the assertions now name what the template actually ships.
-// Re-synced 2026-12-03 at pi 1.8.0 (the machine moved again the same evening).
-assert.equal(settings.lastChangelogVersion, "1.8.0");
-// Default is the mistral subscription provider, reached through that plugin's OAuth
-// sign-in flow (README, "Mistral subscription"). No key for it is committed, the same
-// rule hive's auth.json credential follows.
-assert.equal(settings.defaultProvider, "mistral");
-assert.equal(settings.defaultModel, "deepseek-v4-1-flash-1017");
+// Re-synced 2026-12-03 at pi 1.8.0 (the machine moved again the same evening), then
+// 2026-12-21 at pi 1.10.0 when the machine moved its default to Fireworks Nexus.
+assert.equal(settings.lastChangelogVersion, "1.10.0");
+// Default is Fireworks Nexus (`auto`), reached through the `fireworks` provider whose
+// credential lives in auth.json (README, "Fireworks Nexus"). No key for it is committed,
+// the same rule hive's credential follows.
+assert.equal(settings.defaultProvider, "fireworks");
+assert.equal(settings.defaultModel, "auto");
 assert.equal(settings.defaultThinkingLevel, "max");
 assert.equal(settings.steeringMode, "all");
 // `codemode` is an extra tool surface, so it stays an explicit opt-in in the template
@@ -192,6 +193,20 @@ for (const [id, provider] of providers) {
 		for (const [model, override] of overrides) {
 			assert.deepEqual(Object.keys(override), ["compat"], `${id}/${model}: only compat may be overridden here`);
 			assert(override.compat.sendSessionAffinityHeaders === true, `${id}/${model}: session affinity stays enabled`);
+		}
+		continue;
+	}
+	// A provider pi-ai already ships (fireworks) needs no baseUrl: the client and the
+	// endpoint come from Pi, and models.json only adds the rows Pi's bundled catalog
+	// lacks (`auto` and the Nexus routers). Its credential comes from auth.json.
+	if (id === "fireworks") {
+		assert(provider.baseUrl === undefined, "fireworks: the endpoint comes from Pi, not the repo");
+		assert(!Object.hasOwn(provider, "apiKey"),
+			"fireworks: no apiKey in models.json — the key belongs in auth.json");
+		assert(provider.models.some((model) => model.id === "auto"),
+			"fireworks: `auto` is the row Nexus Auto needs");
+		for (const model of provider.models) {
+			assert(typeof model.id === "string" && model.id.length > 0, "fireworks: every model needs an id");
 		}
 		continue;
 	}
@@ -238,5 +253,5 @@ assert.equal(subq.baseUrl, "https://api.subq.ai/v1", "subq: the endpoint is pinn
 assert(!Object.hasOwn(subq, "models"), "subq: the extension owns the catalog — no static list here");
 assert(!Object.hasOwn(subq, "apiKey"),
 	"subq: no apiKey in models.json — the key belongs in auth.json via /login");
-console.log("PASS: synced packages, standalone goal/subagents, mistral default, models.json compat, "
+console.log("PASS: synced packages, standalone goal/subagents, fireworks default, models.json compat, "
 	+ "browser autodetection, removed packages absent, no literal secrets");

@@ -37,7 +37,7 @@ for (const provider of keyed) {
 assert(!Object.hasOwn(config, "duckduckgoApiKey"), "the keyless tail must stay keyless");
 assert.equal(config.firecrawlFreshScrape, false);
 assert.deepEqual(config.fetchRouting.providers, [
-	"http", "firecrawl", "crawl4ai", "jina", "tinyfish", "search1api", "querit",
+	"http", "firecrawl", "crawl4ai", "jina", "tinyfish", "querit",
 	"kagi", "ollama", "parallel", "brightdata", "gemini",
 ]);
 assert.equal(config.fetchRouting.allowRemoteHostedProviders, true);

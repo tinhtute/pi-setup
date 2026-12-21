@@ -59,10 +59,16 @@ Children still run with an unrestricted `bash` in the parent environment — use
 
 ## Machine → repo sync
 
-The shared config was last synced from the current machine on 2026-12-03 (Pi 1.8.0).
+The shared config was last synced from the current machine on 2026-12-21 (Pi 1.10.0).
 `config/settings.json` mirrors the live package selection (`install.sh` compares the two
 with `cmp`, and Pi writes the live file without a trailing newline), and
-`config/models.json` matches too. Plugins and packages uninstalled on the machine have
+`config/models.json` matches too. The 2026-12-21 pass carried the move of the default to
+Fireworks Nexus (`defaultProvider: fireworks`, `defaultModel: auto`), the five `fireworks`
+rows the machine's `models.json` gained for it, `extensionChangelogVersions`
+(`pi-web-access` 0.49.0, `@narumitw/pi-goal` 0.58.4, the mistral plugin's entry gone with
+the provider no longer the default), and the removal of `search1api` from
+`config/web-search.example.json` — `pi-web-access` dropped it as a fetch provider, and
+leaving it in the list made every fetch fail at startup. Plugins and packages uninstalled on the machine have
 been removed from the repository (`pi-devin-local`, `agent-stuff`, `pi-advisor-flow`, `pi-smart-fetch`,
 `pi-permission-system`, `pi-extension`, `pi-xai-oauth`), along with uninstalled extension
 scripts/configs (`decision-compact.ts`, Devin client patch, `advisor.json`). Newly
@@ -84,8 +90,37 @@ its five always-on tools plus the on-demand activation path cost more than plain
 choice and is synced here too, then vendored into `extensions/pi-pretty/` on 2026-10-23
 so its renderer could be changed.
 
-**Default model is `mistral/deepseek-v4-1-flash-1017`** with max thinking, in both the
+**Default model is `fireworks/auto`** (Nexus Auto) with max thinking, in both the
 template and on the machine.
+
+`fireworks` is a built-in provider too, and the only one the template extends with
+`models` rows: `pi-ai` ships the client and the endpoint
+(`https://api.fireworks.ai/inference/v1`, OpenAI Chat Completions), so the entry in
+`config/models.json` carries no `baseUrl` and no key — just the rows Pi's bundled catalog
+lacks (`auto`, the Nexus Auto router, plus the DeepSeek/GLM/MiniMax models and
+`-ultrafast` routers the machine had selected) and the attribution headers Nexus wrote.
+`auto` is the only id that routes per turn on the server; the rest are ordinary Fireworks
+serverless rows.
+
+The credential is a Nexus API key in `auth.json`, and it is the one credential here that
+is read from the macOS keychain rather than a literal: `fireworks.key` is
+`!security find-generic-password -s FireworksAI -a fireworks-api-key -w`, the `!command`
+form Pi resolves once per process (README, "The secrets pattern"). Create the key at
+`nexus.fireworks.ai/settings/api-keys` — a Nexus account, not a Fireworks Platform one —
+and store it with `security add-generic-password -U -s FireworksAI -a fireworks-api-key -w 'fw_...'`.
+
+The Nexus CLI (`nexus login`, `nexus pi`) used to mint that key and write these files; it
+was removed from the machine on 2026-12-21, and nothing here needs it. `nexus pi off`
+was the only undo it offered, so the pre-Nexus copies of `settings.json`, `models.json`
+and `auth.json` are kept at `~/.pi/agent/backups/nexus-cli-removed/` instead.
+
+`extensions/fireworks-nexus/` stays machine-local, like the Orca/herdr/Superset files
+below: `nexus pi on` installs it, it carries a `.nexus-owned` marker, and it is not
+versioned here. It does not depend on the CLI — it reads Pi's own `fireworks` key through
+`ctx.modelRegistry` and calls `api.fireworks.ai` directly (the Ultra-fast badge polls
+`nexusUltrafastStatus` at most every two minutes, `/rate` posts to `signals:batch` only
+when invoked). A fresh machine therefore loses the badge and `/rate` unless it installs
+the extension by hand; the model rows and the `auto` default come from this repo.
 
 hive is a custom provider: `config/models.json` declares its endpoint and model list but
 **no `apiKey`**. The key lives in `auth.json`, entered once with `/login` — the same place
@@ -114,14 +149,17 @@ chat and is filtered out; `@underactive/pi-subq-provider` carries that side. The
 out of the repo like hive's: run `pi auth login subq --api-key` once (or `/login subq`).
 
 `mistral` is the other provider in use, and it is a built-in one: `pi-ai` ships the client
-and reads the `oauth` entry in `auth.json` like any other credential. What core does *not*
+and reads the `oauth` entry in `auth.json` like any other credential. It is no longer the
+default (that moved to `fireworks/auto` on 2026-12-21) but the package stays, because
+signing in still needs it. What core does *not*
 ship is the flow — the sign-in against `console.mistral.ai` and the token refresh both live
 in `pi-oauth-mistral` (installed as `git:github.com/heyhuynhgiabuu/pi-oauth-mistral`, pinned
 to `a8bd505`; until 2026-12-03 the template named `5omeOtherGuy/pi-mistral-subscription`
 instead), which is why that package stays in `packages`. Drop it and the account works until
-the access token expires, then strands, because nothing left can refresh it. The default model
-also survives without it only by luck: Pi's bundled catalog has no `deepseek-v4-1-flash-1017`,
-so the model arrives from the online catalog, with the package's overlay standing behind that.
+the access token expires, then strands, because nothing left can refresh it. Its model
+also survives without the plugin only by luck: Pi's bundled catalog has no
+`deepseek-v4-1-flash-1017`, so the model arrives from the online catalog, with the
+package's overlay standing behind that.
 
 `config/models.json` also carries the `opencode-go` session-affinity compat overrides that
 keep that proxy channel on one backend.
