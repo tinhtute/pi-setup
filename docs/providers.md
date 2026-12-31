@@ -60,10 +60,12 @@ can use at session start, and marks a model as thinking-capable only when its ow
 than that table, so the mapping is carried in two places — deliberately:
 
 * **The plugin clone**, on branch `feat/newer-model-thinking-levels` in
-  `~/.pi/agent/git/github.com/adaptionlabs/adaption-pi-plugin`. That is the real fix: it
-  also fills in `vision` and `cost` from [Models](/inference-stacks/models/index.md). The
-  commit is exported to `patches/adaption-pi-plugin-thinking-levels.patch`; apply it
-  upstream with `git am` or send the branch as a PR.
+  `~/.pi/agent/git/github.com/adaptionlabs/adaption-pi-plugin`, pushed to the fork
+  `baroitrung/adaption-pi-plugin`. That is the real fix: it also fills in `vision` and
+  `cost` from [Models](/inference-stacks/models/index.md). The commit is exported to
+  `patches/adaption-pi-plugin-thinking-levels.patch`; apply it with `git am` or open the
+  fork branch as a PR against `adaptionlabs/adaption-pi-plugin` (no PR opened yet — the
+  upstream repo takes pushes only from its owners).
 * **`config/models.json`** repeats the same `thinkingLevelMap` per model as
   `modelOverrides`, so a `pi update` that resets the clone to `origin/main` costs nothing.
   Delete those entries once the plugin release carries the table.
