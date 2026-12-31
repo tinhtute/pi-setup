@@ -1,0 +1,151 @@
+From 9d47fa6d6f5a301814e02e5fa567aeb58ee786a7 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Phan=20Tr=E1=BB=8Dng=20T=C3=ADnh?= <tinh.pt@ots.vn>
+Date: Thu, 31 Dec 2026 13:46:57 +0700
+Subject: [PATCH] feat: offer thinking levels for the newer hosted models
+
+The listing from the Adaption API carries no capability data, so a model
+absent from KNOWN_MODELS was offered with no thinking levels at all. Add
+deepseek-v4.1-flash-1017 and qwen4-35b-a3b, and give the four models that
+already reasoned but had no map the full level range.
+
+Maps follow what the host accepts, one probe per level: medium is rejected
+for deepseek-v4.1-flash-1017, medium and max for qwen4-35b-a3b. gemma-4-31b-it
+answers 200 to every value but returns no reasoning tokens, so it keeps no
+table.
+---
+ CHANGELOG.md         | 12 ++++++++++++
+ README.md            | 10 ++++++----
+ src/catalog.ts       | 16 ++++++++++++++++
+ test/catalog.test.ts | 16 +++++++++++++++-
+ 4 files changed, 49 insertions(+), 5 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index ed9211d..fcca72d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,17 @@
+ # Changelog
+ 
++## [Unreleased]
++
++- Add `deepseek-v4.1-flash-1017` and `qwen4-35b-a3b` to the model table.
++- Offer thinking levels for `deepseek-v4.1-flash-1017` (off, low, high, xhigh, max),
++  `qwen4-35b-a3b` (off, low, high, xhigh), and the full range for
++  `gemma-4-26b-a4b-it`, `nemotron-SEA-LION-v4.8-120b-a12b`,
++  `qwen-SEA-LION-v5-397b-a17b-plus` and `qwen3.5-397b`.
++- Every level above was checked against the host: `medium` is rejected for
++  `deepseek-v4.1-flash-1017`, `medium` and `max` for `qwen4-35b-a3b`, and
++  `gemma-4-31b-it` takes any value but returns no reasoning tokens, so it stays
++  without a table.
++
+ ## [0.1.0]
+ 
+ - Add the `adaption` provider: Adaption models in pi through the Responses API.
+diff --git a/README.md b/README.md
+index 6fb79c4..3bc322d 100644
+--- a/README.md
++++ b/README.md
+@@ -48,12 +48,14 @@ pi --model adaption/deepseek-v4-flash:high
+ | `glm-5.2` | 786K | no | off, high, max |
+ | `glm-5.3-flash` | 1M | no | low, high, max |
+ | `deepseek-v4-flash` | 1M | no | off, low, high, max |
++| `deepseek-v4.1-flash-1017` | 1M | yes | off, low, high, xhigh, max |
++| `qwen4-35b-a3b` | 1M | yes | off, low, high, xhigh |
+ | `qwen3.8-27b` | 262K | yes | off, low, medium, xhigh |
+-| `gemma-4-26b-a4b-it` | 256K | yes | — |
+-| `nemotron-SEA-LION-v4.8-120b-a12b` | 262K | no | — |
+-| `qwen-SEA-LION-v5-397b-a17b-plus` | 262K | yes | — |
++| `gemma-4-26b-a4b-it` | 256K | yes | off, low, medium, high, xhigh, max |
++| `nemotron-SEA-LION-v4.8-120b-a12b` | 262K | no | off, low, medium, high, xhigh, max |
++| `qwen-SEA-LION-v5-397b-a17b-plus` | 262K | yes | off, low, medium, high, xhigh, max |
+ | `gemma-4-31b-it` | 256K | yes | — |
+-| `qwen3.5-397b` | 131K | yes | — |
++| `qwen3.5-397b` | 131K | yes | off, low, medium, high, xhigh, max |
+ 
+ pi shows only the models your key can use. The list and the token limits update
+ from the Adaption API when pi starts.
+diff --git a/src/catalog.ts b/src/catalog.ts
+index 4e19a79..198d2c3 100644
+--- a/src/catalog.ts
++++ b/src/catalog.ts
+@@ -30,6 +30,18 @@ export const KNOWN_MODELS: Readonly<Record<string, KnownModel>> = {
+ 		thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" },
+ 		cost: { input: 0.045, output: 0.14, cacheRead: 0.0015 },
+ 	},
++	"deepseek-v4.1-flash-1017": {
++		vision: true,
++		contextWindow: 1048576,
++		thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: "xhigh", max: "max" },
++		cost: { input: 0.3, output: 1.2, cacheRead: 0.006 },
++	},
++	"qwen4-35b-a3b": {
++		vision: true,
++		contextWindow: 1048576,
++		thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: "xhigh", max: null },
++		cost: { input: 0.06, output: 0.36, cacheRead: 0.003 },
++	},
+ 	"qwen3.8-27b": {
+ 		vision: true,
+ 		contextWindow: 262144,
+@@ -39,16 +51,19 @@ export const KNOWN_MODELS: Readonly<Record<string, KnownModel>> = {
+ 	"gemma-4-26b-a4b-it": {
+ 		vision: true,
+ 		contextWindow: 256000,
++		thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+ 		cost: { input: 0.077, output: 0.26, cacheRead: 0.043 },
+ 	},
+ 	"nemotron-SEA-LION-v4.8-120b-a12b": {
+ 		vision: false,
+ 		contextWindow: 262144,
++		thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+ 		cost: { input: 0.08, output: 0.45, cacheRead: 0.016 },
+ 	},
+ 	"qwen-SEA-LION-v5-397b-a17b-plus": {
+ 		vision: true,
+ 		contextWindow: 262144,
++		thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+ 		cost: { input: 0.55, output: 3.5, cacheRead: 0.23 },
+ 	},
+ 	"gemma-4-31b-it": {
+@@ -59,6 +74,7 @@ export const KNOWN_MODELS: Readonly<Record<string, KnownModel>> = {
+ 	"qwen3.5-397b": {
+ 		vision: true,
+ 		contextWindow: 131072,
++		thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+ 		cost: { input: 0.55, output: 3.5, cacheRead: 0.23 },
+ 	},
+ };
+diff --git a/test/catalog.test.ts b/test/catalog.test.ts
+index d1c04b4..3f84489 100644
+--- a/test/catalog.test.ts
++++ b/test/catalog.test.ts
+@@ -43,11 +43,25 @@ test("offers an unknown model with conservative defaults", () => {
+ });
+ 
+ test("models without a reasoning level table run with thinking off", () => {
+-	const [model] = modelsFromListing({ data: [{ id: "gemma-4-26b-a4b-it" }] }, URL);
++	const [model] = modelsFromListing({ data: [{ id: "gemma-4-31b-it" }] }, URL);
+ 	assert.equal(model.reasoning, false);
+ 	assert.equal(model.thinkingLevelMap, undefined);
+ });
+ 
++test("maps the effort values each model accepts", () => {
++	const [deepseek] = modelsFromListing({ data: [{ id: "deepseek-v4.1-flash-1017" }] }, URL);
++	assert.equal(deepseek.thinkingLevelMap?.medium, null);
++	assert.equal(deepseek.thinkingLevelMap?.xhigh, "xhigh");
++
++	const [qwen4] = modelsFromListing({ data: [{ id: "qwen4-35b-a3b" }] }, URL);
++	assert.equal(qwen4.reasoning, true);
++	assert.equal(qwen4.thinkingLevelMap?.max, null);
++
++	const [gemma] = modelsFromListing({ data: [{ id: "gemma-4-26b-a4b-it" }] }, URL);
++	assert.equal(gemma.reasoning, true);
++	assert.equal(gemma.thinkingLevelMap?.medium, "medium");
++});
++
+ test("rejects a response without a data list", () => {
+ 	assert.throws(() => modelsFromListing({ error: "nope" }, URL));
+ });
+-- 
+2.53.0
+
